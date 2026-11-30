@@ -5,7 +5,7 @@ import base64, json, os, time
 import requests
 
 CONTA = os.environ.get("CF_ACCOUNT_ID") or "04483caa8b5f9674b84399fcdd1ef9d5"
-TOKEN = os.environ.get("CF_API_TOKEN", "")
+TOKEN = os.environ.get("CF_API_TOKEN", "").strip()
 BASE = f"https://api.cloudflare.com/client/v4/accounts/{CONTA}/ai"
 
 
@@ -31,6 +31,15 @@ def rodar(spec, subir):
 
     fid = spec.get("fila_id", "diag")
     rel = {"catalogo": None, "amostras": []}
+    rel["token_len"] = len(TOKEN); rel["token_ws"] = TOKEN != TOKEN.strip(); rel["conta"] = CONTA
+    try:
+        v = requests.get("https://api.cloudflare.com/client/v4/user/tokens/verify", headers={"Authorization": f"Bearer {TOKEN.strip()}"}, timeout=30)
+        rel["verify"] = v.text[:600]
+        v = requests.get("https://api.cloudflare.com/client/v4/accounts", headers={"Authorization": f"Bearer {TOKEN.strip()}"}, timeout=30)
+        rel["contas"] = [(x.get("id"), x.get("name")) for x in (v.json().get("result") or [])] if v.ok else v.text[:400]
+    except Exception as e:  # noqa: BLE001
+        rel["verify"] = str(e)
+    print("[diag] token", rel)
     try:
         r = requests.get(f"{BASE}/models/search", params={"task": "Text-to-Image", "per_page": 100},
                          headers={"Authorization": f"Bearer {TOKEN}"}, timeout=60)
