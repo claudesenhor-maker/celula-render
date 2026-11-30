@@ -598,6 +598,9 @@ def main():
     else:
         spec = requests.get(os.environ["SPEC_URL"], timeout=60).json()
     fila_id = spec.get("fila_id", "sem-id")
+    if spec.get("modo") == "diag_cf":
+        import diag_cf_realce
+        return diag_cf_realce.rodar(spec, subir)
     # ESTILO COPY (13/11, dono: voz de narrador melhor): so' a narracao pelo ElevenLabs, cujas chaves so' existem aqui.
     # Nenhum render de canal pede este modo; ver estilo_copy_narracao.py.
     if spec.get("modo") == "estilo_copy_narracao":
