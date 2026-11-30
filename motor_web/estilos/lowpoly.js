@@ -1290,7 +1290,7 @@
         if (acao === 'derrete') a.scale.set(1, U.lerp(1, 0.35, U.suave(k)), 1);
         if (acao === 'brota' || acao === 'cresce' && j % 2) a.scale.setScalar(U.lerp(acao === 'brota' ? 0.3 : 1, 1, U.saida(k)) * (0.8 + (j % 5) * 0.12));
       });
-      if (o.terreno && (acao === 'congela' || acao === 'estiagem' || acao === 'esquenta' || acao === 'incendio' || acao === 'brota')) {
+      if (o.terreno && o.terreno.userData.topo && (acao === 'congela' || acao === 'estiagem' || acao === 'esquenta' || acao === 'incendio' || acao === 'brota')) {
         const tp = o.terreno.userData.topo; if (!tp.userData.c0) { tp.userData.c0 = tp.geometry.attributes.color.array.slice(); }
         const alvo = { congela: [0.92, 0.96, 1], estiagem: [0.78, 0.6, 0.38], esquenta: [0.85, 0.62, 0.36], incendio: [0.25, 0.2, 0.18], brota: [0.36, 0.72, 0.35] }[acao];
         const q = acao === 'brota' ? U.suave(k) : U.suave(k * 1.2), a = tp.geometry.attributes.color, c0 = tp.userData.c0;
