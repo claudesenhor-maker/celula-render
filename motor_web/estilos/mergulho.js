@@ -1,0 +1,870 @@
+/* MERGULHO -- comparacao de escala muda, 2D flat (30/11/2026, frente motores-fieis).
+ *
+ * O formato: UMA unidade-mascote com carinha (formiga, pedrinha, Terra, Sol,
+ * voce...) e' a regua. No alto, um contador "≈ N <icone>" sobe sem parar
+ * (quantas unidades cabem de ponta a ponta -- modo `across` -- ou dentro --
+ * modo `inside`, ao cubo). Cada objeto novo cresce de baixo e engole o
+ * anterior num zoom-out continuo e logaritmico; o anterior fica com um
+ * rotulo-ponteiro. Fundo por camada: ceu e grama -> espaco com estrelas ->
+ * linhas de velocidade nos saltos. Fecho com texto grande.
+ *
+ * SPEC (alem do contrato comum):
+ *   unidade {nome, tamanho_m, icone, plural?, rotulo?, linha?, cor?}
+ *   modo 'across' | 'inside'
+ *   itens [{nome, tamanho_m, tipo, cor?}]   do menor ao maior
+ *   final {pergunta, resposta?, aqui?}
+ *   cenas: montadas pelo montar_web (acao unidade | item | final); sem elas o
+ *   motor monta a mesma linha do tempo sozinho (MERGULHO.linhaDoTempo).
+ *
+ * quadro(t) nao guarda estado: tudo sai de t e dos dados (sementes por nome).
+ */
+(function (G) {
+  'use strict';
+  const TAU = Math.PI * 2;
+  const NOMES = ['', 'THOUSAND', 'MILLION', 'BILLION', 'TRILLION', 'QUADRILLION', 'QUINTILLION', 'SEXTILLION',
+    'SEPTILLION', 'OCTILLION', 'NONILLION', 'DECILLION', 'UNDECILLION', 'DUODECILLION', 'TREDECILLION',
+    'QUATTUORDECILLION', 'QUINDECILLION', 'SEXDECILLION', 'SEPTENDECILLION', 'OCTODECILLION', 'NOVEMDECILLION',
+    'VIGINTILLION'];
+  const FONTE = '"Anton", "Bebas Neue", "Oswald", Impact, sans-serif';
+  const FONTE_FINA = '"Oswald", "Anton", sans-serif';
+  const LARANJA = '#FF9F1C', CIANO = '#4FE3F0', OURO = '#FFC94B';
+
+  /* ---------- numeros ---------- */
+  function sig3(x) {
+    if (!(x > 0)) return 0;
+    const e = Math.floor(Math.log10(x)), f = Math.pow(10, e - 2);
+    return Math.round(x / f) * f;
+  }
+  function mant(x) {
+    if (x >= 100) return String(Math.round(x));
+    if (x >= 10) return String(Math.round(x * 10) / 10);
+    return String(Math.round(x * 100) / 100);
+  }
+  function virgulas(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function formatar(n) {
+    if (!(n > 0) || !Number.isFinite(n)) return '0';
+    if (n < 10) return String(Math.round(n * 10) / 10);
+    if (n < 1e6) return virgulas(sig3(n));
+    let g = Math.floor(Math.log10(n) / 3), m = sig3(n / Math.pow(10, 3 * g));
+    if (m >= 1000) { g += 1; m = sig3(m / 1000); }
+    if (g < NOMES.length) return mant(m) + ' ' + NOMES[g];
+    return mant(m) + ' ×10^' + (3 * g);
+  }
+  function medida(m) {
+    const ly = 9.4607e15;
+    if (m < 0.01) return virgulas(m * 1000 * 10) / 10 + ' MM';
+    if (m < 1) return (Math.round(m * 1000) / 10) + ' CM';
+    if (m < 1000) return (m < 10 ? Math.round(m * 100) / 100 : virgulas(m)) + ' M';
+    if (m < ly * 0.1) return formatar(m / 1000) + ' KM';
+    return formatar(m / ly) + ' LIGHT-YEARS';
+  }
+  function plural(nome) {
+    const s = String(nome || '').trim().toUpperCase();
+    if (/(S|X|CH|SH)$/.test(s)) return s + 'ES';
+    if (/[^AEIOU]Y$/.test(s)) return s.slice(0, -1) + 'IES';
+    return s + 'S';
+  }
+
+  /* ---------- tipos ---------- */
+  const CHAO = { inseto: 1, formiga: 1, pessoa: 1, voce: 1, predio: 1, torre: 1, montanha: 1, arvore: 1, pedra: 1, animal: 1, veiculo: 1 };
+  const ICONE_TIPO = { formiga: 'inseto', inseto: 'inseto', terra: 'terra', sol: 'estrela', voce: 'pessoa', pessoa: 'pessoa',
+    lua: 'lua', pedra: 'pedra', planeta: 'planeta', estrela: 'estrela', bola: 'objeto' };
+  function normTipo(t) {
+    t = String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+    const alias = { ant: 'inseto', formiga: 'inseto', bug: 'inseto', person: 'pessoa', you: 'pessoa', voce: 'pessoa', human: 'pessoa',
+      building: 'predio', tower: 'torre', mountain: 'montanha', moon: 'lua', planet: 'planeta', earth: 'terra', star: 'estrela', sun: 'estrela', sol: 'estrela',
+      black_hole: 'buraco_negro', blackhole: 'buraco_negro', nebula: 'nebulosa', galaxy: 'galaxia', cluster: 'aglomerado', supercluster: 'aglomerado',
+      universe: 'universo', solar_system: 'sistema', sistema_solar: 'sistema', rock: 'pedra', pebble: 'pedra', tree: 'arvore',
+      gas_giant: 'gasoso', planeta_gasoso: 'gasoso', ringed: 'aneis', planeta_aneis: 'aneis', gigante_vermelha: 'estrela', hipergigante: 'estrela', ana: 'estrela' };
+    return alias[t] || t || 'objeto';
+  }
+  /* largura e altura do desenho em funcao do tamanho real (a maior medida) */
+  function caixa(tipo, s) {
+    switch (tipo) {
+      case 'inseto': return [s, s * 0.55];
+      case 'pessoa': return [s * 0.36, s];
+      case 'torre': return [s * 0.16, s];
+      case 'predio': return [s * 0.34, s];
+      case 'montanha': return [s * 2.1, s];
+      case 'arvore': return [s * 0.62, s];
+      case 'pedra': return [s, s * 0.68];
+      case 'aneis': return [s * 2.0, s];
+      case 'nebulosa': return [s, s * 0.92];
+      case 'buraco_negro': return [s * 1.5, s];
+      default: return [s, s];
+    }
+  }
+
+  /* ---------- linha do tempo (igual ao montar_web._cenas_mergulho) ---------- */
+  const DUR_UNIDADE = 2.0, DUR_FINAL = 3.6;
+  function durItem(ratio) { return Math.max(2.0, Math.min(2.6, 2.0 + 0.1 * Math.log10(Math.max(1, ratio)))); }
+  function objetos(spec) {
+    const un = spec.unidade || {};
+    const icone = String(un.icone || 'formiga').toLowerCase();
+    const base = { nome: String(un.rotulo || un.nome || 'ANT'), tamanho_m: Number(un.tamanho_m) || 0.005,
+      tipo: normTipo(ICONE_TIPO[icone] || un.tipo || icone), cor: un.cor, mascote: true };
+    const out = [base];
+    for (const it of (Array.isArray(spec.itens) ? spec.itens : [])) {
+      const s = Number(it && it.tamanho_m);
+      if (!(s > out[out.length - 1].tamanho_m * 1.05)) continue;
+      out.push({ nome: String(it.nome || ''), tamanho_m: s, tipo: normTipo(it.tipo), cor: it.cor });
+    }
+    return out;
+  }
+  function linhaDoTempo(spec) {
+    const obs = objetos(spec), cenas = [];
+    let t = 0;
+    cenas.push({ ini: 0, fim: DUR_UNIDADE, acao: 'unidade', item: 0 }); t = DUR_UNIDADE;
+    for (let j = 1; j < obs.length; j++) {
+      const d = Math.round(durItem(obs[j].tamanho_m / obs[j - 1].tamanho_m) * 1000) / 1000;
+      cenas.push({ ini: Math.round(t * 1000) / 1000, fim: Math.round((t + d) * 1000) / 1000, acao: 'item', item: j }); t += d;
+    }
+    cenas.push({ ini: Math.round(t * 1000) / 1000, fim: Math.round((t + DUR_FINAL) * 1000) / 1000, acao: 'final' });
+    return cenas;
+  }
+  function contagem(spec, j) {
+    const obs = objetos(spec), u = obs[0].tamanho_m, r = obs[Math.min(j, obs.length - 1)].tamanho_m / u;
+    return spec.modo === 'inside' ? r * r * r : r;
+  }
+
+  /* ---------- utilidades de desenho ---------- */
+  function rng(seed) {
+    let s = [...String(seed)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) || 1;
+    return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return (s % 100000) / 100000; };
+  }
+  function hex(c, padrao) {
+    const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(c || '').trim());
+    if (!m) return padrao;
+    let h = m[1]; if (h.length === 3) h = h.split('').map(x => x + x).join('');
+    return '#' + h.toUpperCase();
+  }
+  function rgb(h) { h = hex(h, '#888888'); return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+  function tom(h, f) {
+    const [r, g, b] = rgb(h);
+    const m = (v) => Math.max(0, Math.min(255, Math.round(f >= 0 ? v + (255 - v) * f : v * (1 + f))));
+    return '#' + [m(r), m(g), m(b)].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+  function rgba(h, a) { const [r, g, b] = rgb(h); return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')'; }
+  function mistura(a, b, k) {
+    const A = rgb(a), B = rgb(b);
+    return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+  const DIFUSO = { nebulosa: 1, galaxia: 1, aglomerado: 1, universo: 1, sistema: 1 };
+  const suave = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * k * (k * (k * 6 - 15) + 10); };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  function criar(canvas, spec, U) {
+    const c = canvas.getContext('2d');
+    const W = spec.w || 1080, H = spec.h || 1920, S = W / 1080;
+    const OBS = objetos(spec);
+    const N = OBS.length;
+    const MODO = spec.modo === 'inside' ? 'inside' : 'across';
+    const un = spec.unidade || {};
+    const ICONE = String(un.icone || 'formiga').toLowerCase();
+    const LINHA = String(un.linha || (plural(un.plural ? un.plural : (un.nome || 'ANT')).replace(/SS$/, 'S') + (MODO === 'inside' ? ' FIT INSIDE' : ' ACROSS'))).toUpperCase();
+    const LINHA_U = (un.plural && !un.linha) ? String(un.plural).toUpperCase() + (MODO === 'inside' ? ' FIT INSIDE' : ' ACROSS') : LINHA;
+    const FINAL = spec.final || {};
+    const HC = 0.575 * H;
+
+    /* cenas: as do montar_web, ou as do proprio motor */
+    let CENAS = Array.isArray(spec.cenas) && spec.cenas.some(x => x && x.acao === 'item') ? spec.cenas : null;
+    if (!CENAS) {
+      CENAS = linhaDoTempo(spec);
+      const tot = CENAS[CENAS.length - 1].fim, alvo = Number(spec.dur_s) || tot;
+      if (Math.abs(alvo - tot) > 0.05) { const f = alvo / tot; CENAS.forEach(x => { x.ini *= f; x.fim *= f; }); }
+    }
+    const T0 = new Array(N).fill(0);
+    CENAS.forEach(x => { if (x.acao === 'item' && x.item < N) T0[x.item] = x.ini; });
+    const cfin = CENAS.find(x => x.acao === 'final') || { ini: CENAS[CENAS.length - 1].fim, fim: CENAS[CENAS.length - 1].fim };
+    const TF = cfin.ini, TEND = Math.max(cfin.fim, Number(spec.dur_s) || 0);
+    for (let j = 1; j < N; j++) if (!(T0[j] > T0[j - 1])) T0[j] = T0[j - 1] + 2.2;
+
+    /* geometria do mundo (metros, y para cima, chao em y=0) */
+    let ultimoChao = -1;
+    for (let j = 0; j < N; j++) { if (CHAO[OBS[j].tipo] && ultimoChao === j - 1) ultimoChao = j; }
+    OBS.forEach((o, j) => {
+      const [w, h] = caixa(o.tipo, o.tamanho_m);
+      o.w = w; o.h = h; o.chao = j <= ultimoChao;
+      o.x = (o.chao && j > 0) ? -(0.5 * w + 0.12 * w) : 0;
+      o.cy = h / 2;
+      /* metros por pixel no pouso: cabe em 62% da largura e 34% da altura */
+      const fitW = (o.tipo === 'montanha' ? 0.86 : 0.62) * W, fitH = (o.chao ? 0.34 : 0.40) * H;
+      o.L = Math.log(Math.max(w / fitW, h / fitH));
+      o.N = MODO === 'inside' ? Math.pow(o.tamanho_m / OBS[0].tamanho_m, 3) : o.tamanho_m / OBS[0].tamanho_m;
+      o.rnd = rng((o.nome || 'x') + '|' + j + '|' + (spec.semente || ''));
+      o.sem = (o.nome || 'x') + '|' + j;
+    });
+    const LOGN_FIM = Math.log10(Math.max(10, OBS[N - 1].N));
+    const PRIMEIRO_ESPACO = ultimoChao + 1;
+
+    /* estado da camera no instante t (sem estado: funcao pura de t) */
+    function estado(t) {
+      let j = 0;
+      for (let i = 1; i < N; i++) if (t >= T0[i]) j = i;
+      const fimJ = j + 1 < N ? T0[j + 1] : TF;
+      const D = Math.max(0.1, fimJ - T0[j]);
+      const k = clamp((t - T0[j]) / D, 0, 1);
+      const o = OBS[j];
+      let L, e = 1, Lm, Ncont, landed = 1, kz = 1;
+      if (t >= TF) {
+        const kf = clamp((t - TF) / Math.max(0.1, TEND - TF), 0, 1);
+        L = OBS[N - 1].L + 0.12 * suave(kf);
+        return { j: N - 1, k: 1, L, e: 1, N: OBS[N - 1].N, kz: 1, final: kf, tf: t - TF, cx: OBS[N - 1].x, cy: OBS[N - 1].cy };
+      }
+      if (j === 0) {
+        L = o.L - 0.16 * (1 - k);
+        return { j, k, L, e: 1, N: 1, kz: 1, final: -1, cx: o.x, cy: o.cy, landT: T0[0] };
+      }
+      const p = OBS[j - 1];
+      kz = suave(Math.min(1, k / 0.6));
+      Lm = p.L + (o.L - p.L) * kz;
+      L = Lm + 0.5 * (k - kz);
+      const V = Math.exp(Lm), V0 = Math.exp(p.L), V1 = Math.exp(o.L);
+      e = clamp((V - V0) / Math.max(1e-300, V1 - V0), 0, 1);
+      Ncont = Math.exp(Math.log(p.N) + (Math.log(o.N) - Math.log(p.N)) * kz);
+      landed = k >= 0.6 ? 1 : 0;
+      return { j, k, L, e, N: Ncont, kz, final: -1, cx: p.x + (o.x - p.x) * e, cy: p.cy + (o.cy - p.cy) * e, landT: T0[j] + 0.6 * D, D };
+    }
+
+    /* posicao do objeto i no instante (o atual sobe de baixo enquanto pousa) */
+    function posObj(i, st) {
+      const o = OBS[i];
+      let cy = o.cy;
+      if (i === st.j && i > 0 && !o.chao && st.final < 0) cy = o.cy - o.h * (1 - st.e);
+      return { x: o.x, y: cy };
+    }
+
+    /* ---------- fundo ---------- */
+    const ESTRELAS = [0, 1, 2].map(l => { const r = rng('estrelas' + l + (spec.semente || '')); return Array.from({ length: 70 }, () => [r() - 0.5, r() - 0.5, 0.6 + r() * 1.8, r()]); });
+    const RAIOS = (() => { const r = rng('raios'); return Array.from({ length: 64 }, () => [r() * TAU, r(), 0.4 + r() * 0.8]); })();
+    function fundo(st, t, velocidade) {
+      let mix = 1;
+      if (ultimoChao >= 0) {
+        if (st.j < PRIMEIRO_ESPACO) mix = 0;
+        else if (st.j === PRIMEIRO_ESPACO && st.final < 0) mix = suave(st.e * 1.15);
+      }
+      const prog = clamp(st.j / Math.max(1, N - 1), 0, 1);
+      if (mix < 1) {
+        const g = c.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#3E8EE8'); g.addColorStop(0.55, '#8CC6F5'); g.addColorStop(1, '#CDEBFF');
+        c.fillStyle = g; c.fillRect(0, 0, W, H);
+      }
+      if (mix > 0) {
+        c.save(); c.globalAlpha = mix;
+        const topo = mistura('#1A2160', '#2B1666', prog), baixo = mistura('#0C0E33', '#160A3A', prog);
+        const g = c.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, topo); g.addColorStop(1, baixo);
+        c.fillStyle = g; c.fillRect(0, 0, W, H);
+        const rg = c.createRadialGradient(W / 2, HC, 0, W / 2, HC, H * 0.55);
+        rg.addColorStop(0, rgba(prog > 0.6 ? '#5B3FB5' : '#3B4FB0', 0.45)); rg.addColorStop(1, 'rgba(40,40,120,0)');
+        c.fillStyle = rg; c.fillRect(0, 0, W, H);
+        /* estrelas em 3 camadas que convergem para o centro no zoom-out */
+        const u = st.L / Math.log(3) * 0.35;
+        for (let l = 0; l < 3; l++) {
+          const fr = ((u + l / 3) % 1 + 1) % 1, z = Math.pow(3, 1 - fr) * 1.0, a = Math.sin(Math.PI * fr);
+          for (const [x, y, r, b] of ESTRELAS[l]) {
+            const X = W / 2 + x * W * 1.1 * z, Y = HC + y * H * 1.1 * z;
+            if (X < -4 || X > W + 4 || Y < -4 || Y > H + 4) continue;
+            c.globalAlpha = mix * a * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.2 + b * 40)));
+            c.fillStyle = b > 0.85 ? '#FFE6A8' : '#FFFFFF';
+            c.beginPath(); c.arc(X, Y, r * S * Math.min(1.6, z * 0.8), 0, TAU); c.fill();
+          }
+        }
+        c.restore();
+      }
+      if (mix < 1 && ultimoChao >= 0) {
+        /* chao de grama: a linha y=0 do mundo */
+        const V = Math.exp(st.L), Y0 = HC - (0 - st.cy) / V;
+        if (Y0 < H) {
+          c.save(); c.globalAlpha = 1 - mix;
+          const g = c.createLinearGradient(0, Y0, 0, H);
+          g.addColorStop(0, '#5DBB4C'); g.addColorStop(1, '#2F8A3A');
+          c.fillStyle = g; c.fillRect(0, Math.max(0, Y0), W, H - Math.max(0, Y0));
+          c.fillStyle = '#7ED35F'; c.fillRect(0, Y0, W, Math.max(2, 9 * S));
+          c.restore();
+        }
+      }
+      /* linhas de velocidade nos saltos grandes */
+      const av = clamp((velocidade - 2.2) / 4, 0, 0.75);
+      if (av > 0.01) {
+        c.save(); c.strokeStyle = '#FFFFFF'; c.lineCap = 'round';
+        for (const [ang, fase, len] of RAIOS) {
+          const fr = ((t * 1.6 + fase) % 1);
+          const r0 = (1 - fr) * H * 0.75 + 40 * S, r1 = r0 + len * Math.min(320, velocidade * 26) * S;
+          c.globalAlpha = av * Math.sin(Math.PI * fr) * (0.6 + 0.4 * mix);
+          c.lineWidth = (1.5 + 2.5 * len) * S;
+          c.beginPath(); c.moveTo(W / 2 + Math.cos(ang) * r0, HC + Math.sin(ang) * r0);
+          c.lineTo(W / 2 + Math.cos(ang) * r1, HC + Math.sin(ang) * r1); c.stroke();
+        }
+        c.restore();
+      }
+    }
+
+    /* ---------- carinha ---------- */
+    function expressao(n) {
+      const x = Math.log10(Math.max(1, n)) / LOGN_FIM;
+      return x < 0.16 ? 0 : x < 0.45 ? 1 : x < 0.78 ? 2 : 3;
+    }
+    function carinha(X, Y, r, ex, t) {
+      c.save();
+      const ex2 = ex;
+      const ox = 0.3 * r, oy = -0.12 * r;
+      const er = (ex2 === 0 ? 0.19 : ex2 === 1 ? 0.22 : 0.25) * r;
+      const pisca = ((t * 0.37) % 1) > 0.965 && ex2 < 2;
+      for (const sx of [-1, 1]) {
+        c.fillStyle = '#FFFFFF'; c.strokeStyle = '#1A1A2A'; c.lineWidth = Math.max(1, 0.05 * r);
+        c.beginPath();
+        if (pisca) c.ellipse(X + sx * ox, Y + oy, er, er * 0.18, 0, 0, TAU);
+        else c.ellipse(X + sx * ox, Y + oy, er * 0.92, er * (ex2 >= 2 ? 1.15 : 1.0), 0, 0, TAU);
+        c.fill(); c.stroke();
+        if (!pisca) {
+          const pr = er * (ex2 === 3 ? 0.28 : ex2 === 2 ? 0.38 : 0.52);
+          c.fillStyle = '#16131F';
+          c.beginPath(); c.arc(X + sx * ox + (ex2 === 0 ? 0.04 * r * sx * -1 : 0), Y + oy + (ex2 === 0 ? 0.03 * r : 0), pr, 0, TAU); c.fill();
+          c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(X + sx * ox - pr * 0.35, Y + oy - pr * 0.4, pr * 0.35, 0, TAU); c.fill();
+        }
+        if (ex2 >= 1) {
+          c.strokeStyle = '#1A1A2A'; c.lineWidth = Math.max(1, 0.06 * r); c.lineCap = 'round';
+          c.beginPath();
+          const by = Y + oy - er * (ex2 === 1 ? 1.45 : 1.6);
+          c.moveTo(X + sx * ox - sx * er * 0.7, by + (ex2 === 3 ? -0.04 * r : 0.02 * r));
+          c.lineTo(X + sx * ox + sx * er * 0.6, by + (ex2 === 3 ? 0.05 * r : -0.03 * r)); c.stroke();
+        }
+      }
+      c.fillStyle = '#3A1020'; c.strokeStyle = '#1A1A2A'; c.lineWidth = Math.max(1, 0.05 * r); c.lineCap = 'round';
+      const my = Y + 0.3 * r;
+      c.beginPath();
+      if (ex2 === 0) { c.arc(X, my - 0.12 * r, 0.24 * r, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); }
+      else if (ex2 === 1) { c.ellipse(X, my, 0.08 * r, 0.1 * r, 0, 0, TAU); c.fill(); c.stroke(); }
+      else if (ex2 === 2) { c.ellipse(X, my + 0.02 * r, 0.15 * r, 0.17 * r, 0, 0, TAU); c.fill(); c.stroke(); }
+      else {
+        c.ellipse(X, my + 0.06 * r, 0.17 * r, 0.27 * r, 0, 0, TAU); c.fill(); c.stroke();
+        c.fillStyle = '#FF6B81'; c.beginPath(); c.ellipse(X, my + 0.22 * r, 0.1 * r, 0.07 * r, 0, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(120,200,255,0.85)';
+        c.beginPath(); c.moveTo(X + 0.62 * r, Y - 0.5 * r); c.quadraticCurveTo(X + 0.72 * r, Y - 0.3 * r, X + 0.62 * r, Y - 0.25 * r);
+        c.quadraticCurveTo(X + 0.52 * r, Y - 0.3 * r, X + 0.62 * r, Y - 0.5 * r); c.fill();
+      }
+      c.restore();
+    }
+
+    /* ---------- desenhos dos objetos ---------- */
+    function brilho(X, Y, r, cor, a, alcance) {
+      const g = c.createRadialGradient(X, Y, r * 0.6, X, Y, r * (alcance || 1.9));
+      g.addColorStop(0, rgba(cor, a)); g.addColorStop(1, rgba(cor, 0));
+      c.fillStyle = g; c.beginPath(); c.arc(X, Y, r * (alcance || 1.9), 0, TAU); c.fill();
+    }
+    function circulo(X, Y, r) { c.beginPath(); c.arc(X, Y, Math.max(0.3, r), 0, TAU); }
+    function sombraLua(X, Y, r, a) {
+      c.save(); circulo(X, Y, r); c.clip();
+      c.fillStyle = 'rgba(10,10,40,' + a + ')';
+      c.beginPath(); c.arc(X + r * 0.42, Y + r * 0.42, r * 1.25, 0, TAU); c.arc(X - r * 0.15, Y - r * 0.15, r * 1.2, 0, TAU, true); c.fill('evenodd');
+      c.restore();
+    }
+    function borda(X, Y, r, cor, lw) { c.strokeStyle = cor; c.lineWidth = clamp(lw, 1, 7 * S); circulo(X, Y, r); c.stroke(); }
+    function manchas(o, X, Y, r, cor, n, tam) {
+      const R = rng(o.sem + 'm');
+      c.save(); circulo(X, Y, r); c.clip(); c.fillStyle = cor;
+      for (let i = 0; i < n; i++) {
+        const a = R() * TAU, d = Math.sqrt(R()) * r * 0.85, rr = r * tam * (0.4 + R());
+        c.beginPath(); c.ellipse(X + Math.cos(a) * d, Y + Math.sin(a) * d, rr, rr * (0.6 + 0.4 * R()), R() * 3, 0, TAU); c.fill();
+      }
+      c.restore();
+    }
+    function blob(X, Y, r, R, pontos, amp) {
+      const ps = Array.from({ length: pontos }, (_, i) => { const a = i / pontos * TAU; const rr = r * (1 - amp + amp * 2 * R()); return [X + Math.cos(a) * rr, Y + Math.sin(a) * rr]; });
+      c.beginPath();
+      for (let i = 0; i < pontos; i++) {
+        const p0 = ps[i], p1 = ps[(i + 1) % pontos], mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2;
+        if (i === 0) { const pl = ps[pontos - 1]; c.moveTo((pl[0] + p0[0]) / 2, (pl[1] + p0[1]) / 2); }
+        c.quadraticCurveTo(p0[0], p0[1], mx, my);
+      }
+      c.closePath();
+    }
+
+    function desenharRedondo(o, X, Y, r, t, ex) {
+      const tipo = o.tipo;
+      if (tipo === 'terra') {
+        brilho(X, Y, r, '#5FB4FF', 0.35, 1.25);
+        c.fillStyle = '#2E86E6'; circulo(X, Y, r); c.fill();
+        const R = rng(o.sem + 'c');
+        c.save(); circulo(X, Y, r); c.clip();
+        c.fillStyle = '#46B85A';
+        for (let i = 0; i < 6; i++) { const a = R() * TAU, d = r * (0.2 + 0.6 * R()); blob(X + Math.cos(a) * d, Y + Math.sin(a) * d, r * (0.22 + 0.2 * R()), R, 9, 0.35); c.fill(); }
+        c.fillStyle = '#F4FBFF'; c.beginPath(); c.ellipse(X, Y - r * 0.98, r * 0.55, r * 0.16, 0, 0, TAU); c.fill();
+        c.beginPath(); c.ellipse(X, Y + r * 0.98, r * 0.6, r * 0.17, 0, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineCap = 'round'; c.lineWidth = Math.max(1, r * 0.05);
+        for (let i = 0; i < 4; i++) { const yy = Y + (R() - 0.5) * r * 1.4, xx = X + (R() - 0.5) * r; c.beginPath(); c.moveTo(xx - r * 0.25, yy); c.lineTo(xx + r * 0.2, yy); c.stroke(); }
+        c.restore();
+        sombraLua(X, Y, r, 0.22);
+        borda(X, Y, r, '#174A93', r * 0.045);
+      } else if (tipo === 'lua' || tipo === 'pedra_r') {
+        brilho(X, Y, r, '#DDE2F0', 0.22, 1.3);
+        c.fillStyle = hex(o.cor, '#C9CCD8'); circulo(X, Y, r); c.fill();
+        const R = rng(o.sem + 'cr');
+        c.save(); circulo(X, Y, r); c.clip();
+        for (let i = 0; i < 9; i++) {
+          const a = R() * TAU, d = Math.sqrt(R()) * r * 0.85, rr = r * (0.06 + 0.12 * R());
+          c.fillStyle = tom(hex(o.cor, '#C9CCD8'), -0.2); circulo(X + Math.cos(a) * d, Y + Math.sin(a) * d, rr); c.fill();
+          c.fillStyle = tom(hex(o.cor, '#C9CCD8'), 0.25); circulo(X + Math.cos(a) * d - rr * 0.15, Y + Math.sin(a) * d - rr * 0.15, rr * 0.7); c.fill();
+          c.fillStyle = tom(hex(o.cor, '#C9CCD8'), -0.12); circulo(X + Math.cos(a) * d + rr * 0.1, Y + Math.sin(a) * d + rr * 0.1, rr * 0.62); c.fill();
+        }
+        c.restore();
+        sombraLua(X, Y, r, 0.28);
+        borda(X, Y, r, tom(hex(o.cor, '#C9CCD8'), -0.45), r * 0.04);
+      } else if (tipo === 'planeta' || tipo === 'gasoso' || tipo === 'aneis') {
+        const base = hex(o.cor, tipo === 'planeta' ? '#C8693A' : '#D9A066');
+        if (tipo === 'aneis') desenharAnel(X, Y, r, base, true);
+        brilho(X, Y, r, base, 0.25, 1.22);
+        c.fillStyle = base; circulo(X, Y, r); c.fill();
+        if (tipo === 'planeta') manchas(o, X, Y, r, tom(base, -0.22), 8, 0.14);
+        else {
+          const R = rng(o.sem + 'b');
+          c.save(); circulo(X, Y, r); c.clip();
+          let yy = Y - r;
+          while (yy < Y + r) { const hh = r * (0.08 + 0.16 * R()); c.fillStyle = tom(base, (R() - 0.5) * 0.5); c.fillRect(X - r, yy, 2 * r, hh); yy += hh; }
+          if (tipo === 'gasoso') { c.fillStyle = tom(base, -0.35); c.beginPath(); c.ellipse(X + r * 0.3, Y + r * 0.3, r * 0.2, r * 0.11, 0, 0, TAU); c.fill(); }
+          c.restore();
+        }
+        sombraLua(X, Y, r, 0.25);
+        borda(X, Y, r, tom(base, -0.5), r * 0.04);
+        if (tipo === 'aneis') desenharAnel(X, Y, r, base, false);
+      } else if (tipo === 'estrela') {
+        const base = hex(o.cor, '#FFC23C');
+        const quente = tom(base, 0.55), escuro = tom(base, -0.35);
+        brilho(X, Y, r, base, 0.55, 1.6);
+        brilho(X, Y, r, base, 0.25, 2.4);
+        /* coroa: dentes suaves que pulsam */
+        const R = rng(o.sem + 'co');
+        c.fillStyle = tom(base, -0.12);
+        c.beginPath();
+        const nd = 36;
+        for (let i = 0; i <= nd; i++) { const a = i / nd * TAU; const rr = r * (1.04 + 0.035 * Math.sin(a * 7 + t * 2.5 + R() * 0.2)); if (i) c.lineTo(X + Math.cos(a) * rr, Y + Math.sin(a) * rr); else c.moveTo(X + Math.cos(a) * rr, Y + Math.sin(a) * rr); }
+        c.fill();
+        const g = c.createRadialGradient(X - r * 0.25, Y - r * 0.3, r * 0.1, X, Y, r);
+        g.addColorStop(0, quente); g.addColorStop(0.7, base); g.addColorStop(1, escuro);
+        c.fillStyle = g; circulo(X, Y, r); c.fill();
+        manchas(o, X, Y, r, rgba(tom(base, -0.45), 0.16), 10, 0.1);
+        borda(X, Y, r, tom(base, -0.4), r * 0.025);
+      } else if (tipo === 'buraco_negro') {
+        brilho(X, Y, r, '#FF8A2A', 0.5, 2.3);
+        c.save();
+        c.translate(X, Y); c.rotate(-0.18);
+        /* disco: metade de tras */
+        c.lineCap = 'butt'; c.lineWidth = r * 0.22; c.strokeStyle = 'rgba(255,170,70,0.9)';
+        c.beginPath(); c.ellipse(0, 0, r * 1.9, r * 0.36, 0, Math.PI, TAU); c.stroke();
+        c.restore();
+        const g = c.createRadialGradient(X, Y, r * 0.9, X, Y, r * 1.45);
+        g.addColorStop(0, '#FFF4D6'); g.addColorStop(0.35, '#FFB040'); g.addColorStop(1, 'rgba(255,120,30,0)');
+        c.fillStyle = g; circulo(X, Y, r * 1.45); c.fill();
+        c.fillStyle = '#000000'; circulo(X, Y, r); c.fill();
+        c.save(); c.translate(X, Y); c.rotate(-0.18);
+        c.lineCap = 'butt'; c.lineWidth = r * 0.24; const gd = c.createLinearGradient(-r * 2, 0, r * 2, 0);
+        gd.addColorStop(0, 'rgba(255,150,60,0.2)'); gd.addColorStop(0.5, '#FFF0C8'); gd.addColorStop(1, 'rgba(255,150,60,0.2)');
+        c.strokeStyle = gd; c.beginPath(); c.ellipse(0, 0, r * 1.9, r * 0.36, 0, 0, Math.PI); c.stroke();
+        c.restore();
+      } else if (tipo === 'nebulosa') {
+        const base = hex(o.cor, '#E2479E');
+        const R = rng(o.sem + 'n');
+        const rot = t * 0.04;
+        brilho(X, Y, r, base, 0.35, 1.5);
+        c.save(); c.translate(X, Y); c.rotate(rot); c.translate(-X, -Y);
+        c.fillStyle = tom(base, -0.25); blob(X, Y, r * 1.0, R, 11, 0.16); c.fill();
+        c.strokeStyle = tom(base, -0.55); c.lineWidth = Math.max(1, r * 0.025); c.stroke();
+        c.fillStyle = base; blob(X + r * 0.05, Y - r * 0.04, r * 0.8, R, 10, 0.22); c.fill();
+        c.fillStyle = tom(base, 0.3); blob(X - r * 0.08, Y + r * 0.05, r * 0.55, R, 9, 0.25); c.fill();
+        c.fillStyle = '#8FD8FF'; blob(X + r * 0.25, Y - r * 0.3, r * 0.22, R, 8, 0.3); c.fill();
+        const g = c.createRadialGradient(X, Y, 0, X, Y, r * 0.38);
+        g.addColorStop(0, 'rgba(220,250,255,0.95)'); g.addColorStop(1, 'rgba(180,230,255,0)');
+        c.fillStyle = g; circulo(X, Y, r * 0.38); c.fill();
+        c.restore();
+        c.fillStyle = '#FFFFFF';
+        for (let i = 0; i < 7; i++) { const a = R() * TAU, d = R() * r * 0.6; circulo(X + Math.cos(a) * d, Y + Math.sin(a) * d, Math.max(0.6, r * 0.012)); c.fill(); }
+      } else if (tipo === 'galaxia') {
+        const base = hex(o.cor, '#7DB8FF');
+        brilho(X, Y, r, base, 0.3, 1.25);
+        c.fillStyle = rgba('#1B2A6B', 0.55); circulo(X, Y, r); c.fill();
+        c.save(); c.translate(X, Y); c.rotate(-t * 0.25);
+        c.lineCap = 'round';
+        for (let braco = 0; braco < 2; braco++) {
+          for (const [lw, cor, a] of [[0.2, base, 0.35], [0.08, tom(base, 0.55), 0.9]]) {
+            c.strokeStyle = rgba(cor, a); c.lineWidth = Math.max(1, r * lw);
+            c.beginPath();
+            for (let s = 0; s <= 60; s++) { const th = s / 60 * 3.4 * Math.PI; const rr = r * 0.12 * Math.exp(0.2 * th); if (rr > r * 0.98) break; const ang = th + braco * Math.PI; const px = Math.cos(ang) * rr, py = Math.sin(ang) * rr; if (s) c.lineTo(px, py); else c.moveTo(px, py); }
+            c.stroke();
+          }
+        }
+        c.restore();
+        const g = c.createRadialGradient(X, Y, 0, X, Y, r * 0.3);
+        g.addColorStop(0, '#FFF6D0'); g.addColorStop(0.5, 'rgba(255,200,90,0.8)'); g.addColorStop(1, 'rgba(255,180,60,0)');
+        c.fillStyle = g; circulo(X, Y, r * 0.3); c.fill();
+      } else if (tipo === 'aglomerado' || tipo === 'universo') {
+        const uni = tipo === 'universo';
+        const R = rng(o.sem + 'w');
+        if (uni) brilho(X, Y, r, '#F7931E', 0.3, 1.14);
+        c.fillStyle = uni ? 'rgba(30,18,90,0.96)' : 'rgba(20,16,60,0.75)'; circulo(X, Y, r); c.fill();
+        const nos = Array.from({ length: uni ? 90 : 30 }, () => { const a = R() * TAU, d = Math.sqrt(R()) * r * 0.92; return [X + Math.cos(a) * d, Y + Math.sin(a) * d]; });
+        c.strokeStyle = rgba(uni ? '#9C8CFF' : hex(o.cor, '#B7A6FF'), 0.5); c.lineWidth = Math.max(0.6, r * 0.007);
+        c.beginPath();
+        nos.forEach((p, i) => {
+          const viz = nos.map((q, k) => [k, (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2]).filter(v => v[0] !== i).sort((a, b) => a[1] - b[1]).slice(0, 3);
+          for (const [k] of viz) { c.moveTo(p[0], p[1]); c.lineTo(nos[k][0], nos[k][1]); }
+        });
+        if (!uni) nos.forEach(p => { c.moveTo(X, Y); c.lineTo(p[0], p[1]); });
+        c.stroke();
+        c.fillStyle = '#EDE6FF';
+        nos.forEach(p => { circulo(p[0], p[1], Math.max(0.7, r * 0.012)); c.fill(); });
+        if (uni) {
+          /* borda do universo: brilho laranja macio + tracejado fino (espessura limitada: nada de faixas gigantes no zoom) */
+          c.save(); c.setLineDash([10 * S, 7 * S]); c.lineDashOffset = -t * 12 * S;
+          borda(X, Y, r * 0.985, '#F7A13A', Math.min(r * 0.012, 4 * S)); c.restore();
+        } else borda(X, Y, r, OURO, r * 0.012);
+      } else if (tipo === 'sistema') {
+        c.fillStyle = 'rgba(25,40,110,0.65)'; circulo(X, Y, r); c.fill();
+        const R = rng(o.sem + 's');
+        c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = Math.max(0.6, r * 0.006);
+        for (let i = 1; i <= 8; i++) { const rr = r * (0.06 + 0.11 * i) * 0.95; circulo(X, Y, rr); c.stroke(); const a = R() * TAU + t * 0.3 / i; c.fillStyle = '#FFFFFF'; circulo(X + Math.cos(a) * rr, Y + Math.sin(a) * rr, Math.max(1, r * 0.015)); c.fill(); }
+        brilho(X, Y, r * 0.04, '#FFC23C', 0.9, 3); c.fillStyle = '#FFD86B'; circulo(X, Y, Math.max(1.2, r * 0.03)); c.fill();
+        c.save(); c.setLineDash([r * 0.06, r * 0.04]); borda(X, Y, r, CIANO, r * 0.012); c.restore();
+      } else {
+        const base = hex(o.cor, '#9AA6C8');
+        brilho(X, Y, r, base, 0.25, 1.25);
+        c.fillStyle = base; circulo(X, Y, r); c.fill();
+        sombraLua(X, Y, r, 0.22); borda(X, Y, r, tom(base, -0.45), r * 0.04);
+      }
+      if (o.mascote) carinha(X, Y + r * 0.08, r * 0.62, ex, t);
+    }
+    function desenharAnel(X, Y, r, base, tras) {
+      c.save(); c.translate(X, Y); c.rotate(-0.22);
+      c.strokeStyle = rgba(tom(base, 0.35), 0.85);
+      c.lineWidth = r * 0.22;
+      c.beginPath(); c.ellipse(0, 0, r * 1.75, r * 0.42, 0, tras ? Math.PI : 0, tras ? TAU : Math.PI); c.stroke();
+      c.restore();
+    }
+
+    /* objetos que ficam de pe no chao: (X, Yb) = centro da base */
+    function desenharChao(o, X, Yb, w, h, t, ex) {
+      const tipo = o.tipo;
+      c.lineJoin = 'round'; c.lineCap = 'round';
+      if (tipo === 'inseto') {
+        const base = hex(o.cor, '#B8452A'), esc = tom(base, -0.5), u = w;
+        c.strokeStyle = esc; c.lineWidth = Math.max(1, 0.028 * u);
+        const ondinha = Math.sin(t * 9) * 0.015 * u;
+        for (const [ax, kx, fx] of [[0.06, 0.16, 0.25], [0.0, 0.03, -0.02], [-0.06, -0.16, -0.3]]) {
+          c.beginPath(); c.moveTo(X + ax * u, Yb - 0.22 * u); c.lineTo(X + kx * u + ondinha, Yb - 0.15 * u); c.lineTo(X + fx * u, Yb); c.stroke();
+        }
+        c.fillStyle = base; c.lineWidth = Math.max(1, 0.014 * u);
+        c.beginPath(); c.ellipse(X - 0.27 * u, Yb - 0.25 * u, 0.22 * u, 0.16 * u, -0.15, 0, TAU); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(X + 0.0 * u, Yb - 0.23 * u, 0.12 * u, 0.075 * u, 0, 0, TAU); c.fill(); c.stroke();
+        c.strokeStyle = esc; c.lineWidth = Math.max(1, 0.02 * u);
+        c.beginPath(); c.moveTo(X + 0.3 * u, Yb - 0.4 * u); c.lineTo(X + 0.27 * u, Yb - 0.53 * u); c.lineTo(X + 0.38 * u, Yb - 0.55 * u); c.stroke();
+        c.beginPath(); c.moveTo(X + 0.36 * u, Yb - 0.38 * u); c.lineTo(X + 0.4 * u, Yb - 0.5 * u); c.lineTo(X + 0.5 * u, Yb - 0.49 * u); c.stroke();
+        c.fillStyle = base; c.lineWidth = Math.max(1, 0.014 * u);
+        c.beginPath(); c.arc(X + 0.3 * u, Yb - 0.29 * u, 0.13 * u, 0, TAU); c.fill(); c.stroke();
+        c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.ellipse(X - 0.32 * u, Yb - 0.33 * u, 0.08 * u, 0.04 * u, -0.3, 0, TAU); c.fill();
+        if (o.mascote) carinha(X + 0.31 * u, Yb - 0.3 * u, 0.12 * u, ex, t);
+      } else if (tipo === 'pessoa') {
+        const casaco = hex(o.cor, '#2CB5A0'), cal = '#2E3A63', pele = '#E9B48A';
+        const lw = Math.max(1, 0.006 * h);
+        c.strokeStyle = 'rgba(20,20,40,0.85)'; c.lineWidth = lw;
+        c.fillStyle = '#1F2230';
+        U.rr(c, X - 0.14 * h, Yb - 0.035 * h, 0.12 * h, 0.035 * h, 0.012 * h); c.fill();
+        U.rr(c, X + 0.02 * h, Yb - 0.035 * h, 0.12 * h, 0.035 * h, 0.012 * h); c.fill();
+        c.fillStyle = cal;
+        U.rr(c, X - 0.115 * h, Yb - 0.5 * h, 0.105 * h, 0.47 * h, 0.02 * h); c.fill(); c.stroke();
+        U.rr(c, X + 0.01 * h, Yb - 0.5 * h, 0.105 * h, 0.47 * h, 0.02 * h); c.fill(); c.stroke();
+        c.fillStyle = tom(casaco, -0.15);
+        U.rr(c, X - 0.19 * h, Yb - 0.8 * h, 0.07 * h, 0.33 * h, 0.035 * h); c.fill(); c.stroke();
+        U.rr(c, X + 0.12 * h, Yb - 0.8 * h, 0.07 * h, 0.33 * h, 0.035 * h); c.fill(); c.stroke();
+        c.fillStyle = casaco;
+        U.rr(c, X - 0.15 * h, Yb - 0.83 * h, 0.3 * h, 0.38 * h, 0.06 * h); c.fill(); c.stroke();
+        c.strokeStyle = tom(casaco, -0.35); c.lineWidth = Math.max(1, 0.008 * h);
+        c.beginPath(); c.moveTo(X - 0.08 * h, Yb - 0.58 * h); c.lineTo(X + 0.08 * h, Yb - 0.58 * h); c.stroke();
+        c.fillStyle = pele;
+        circulo(X - 0.155 * h, Yb - 0.455 * h, 0.03 * h); c.fill(); circulo(X + 0.155 * h, Yb - 0.455 * h, 0.03 * h); c.fill();
+        c.strokeStyle = 'rgba(20,20,40,0.85)'; c.lineWidth = lw;
+        c.fillStyle = pele; circulo(X, Yb - 0.9 * h, 0.075 * h); c.fill(); c.stroke();
+        c.fillStyle = '#3B2416';
+        c.beginPath(); c.arc(X, Yb - 0.905 * h, 0.079 * h, Math.PI * 1.05, Math.PI * 1.95); c.quadraticCurveTo(X, Yb - 0.93 * h, X - 0.078 * h, Yb - 0.91 * h); c.fill();
+        if (o.mascote) carinha(X, Yb - 0.885 * h, 0.06 * h, ex, t);
+        else { c.fillStyle = '#1A1A2A'; circulo(X - 0.025 * h, Yb - 0.895 * h, 0.008 * h); c.fill(); circulo(X + 0.025 * h, Yb - 0.895 * h, 0.008 * h); c.fill(); }
+      } else if (tipo === 'torre' || tipo === 'predio') {
+        const base = hex(o.cor, tipo === 'torre' ? '#9DB4E0' : '#7F93B8'), esc = tom(base, -0.35);
+        c.fillStyle = base; c.strokeStyle = tom(base, -0.55); c.lineWidth = Math.max(1, 0.004 * h);
+        c.beginPath();
+        if (tipo === 'torre') {
+          c.moveTo(X - w / 2, Yb); c.lineTo(X - w * 0.18, Yb - 0.82 * h); c.lineTo(X - w * 0.04, Yb - 0.9 * h); c.lineTo(X, Yb - h);
+          c.lineTo(X + w * 0.04, Yb - 0.9 * h); c.lineTo(X + w * 0.18, Yb - 0.82 * h); c.lineTo(X + w / 2, Yb);
+        } else { c.rect(X - w / 2, Yb - h, w, h); }
+        c.closePath(); c.fill(); c.stroke();
+        c.save(); c.clip();
+        c.fillStyle = esc; c.fillRect(X, Yb - h, w, h);
+        c.fillStyle = 'rgba(255,255,255,0.35)';
+        const n = 26; for (let i = 1; i < n; i++) c.fillRect(X - w / 2, Yb - i * h / n * 0.85, w, Math.max(0.5, h * 0.004));
+        c.restore();
+      } else if (tipo === 'montanha') {
+        const base = hex(o.cor, '#6E6A86');
+        c.fillStyle = tom(base, -0.2);
+        c.beginPath(); c.moveTo(X - w * 0.62, Yb); c.lineTo(X - w * 0.28, Yb - h * 0.62); c.lineTo(X + w * 0.02, Yb); c.closePath(); c.fill();
+        c.fillStyle = base; c.strokeStyle = tom(base, -0.5); c.lineWidth = Math.max(1, 0.006 * h);
+        c.beginPath(); c.moveTo(X - w / 2, Yb); c.lineTo(X, Yb - h); c.lineTo(X + w / 2, Yb); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = tom(base, -0.3); c.beginPath(); c.moveTo(X, Yb - h); c.lineTo(X + w / 2, Yb); c.lineTo(X + w * 0.08, Yb); c.closePath(); c.fill();
+        c.fillStyle = '#F5F8FF';
+        c.beginPath(); c.moveTo(X, Yb - h); c.lineTo(X - w * 0.12, Yb - h * 0.76); c.lineTo(X - w * 0.05, Yb - h * 0.8); c.lineTo(X, Yb - h * 0.73);
+        c.lineTo(X + w * 0.05, Yb - h * 0.8); c.lineTo(X + w * 0.12, Yb - h * 0.76); c.closePath(); c.fill();
+      } else if (tipo === 'arvore') {
+        c.fillStyle = '#7A4B2A'; c.fillRect(X - w * 0.08, Yb - h * 0.45, w * 0.16, h * 0.45);
+        c.fillStyle = hex(o.cor, '#3FA34D'); circulo(X, Yb - h * 0.66, w * 0.5); c.fill();
+      } else if (tipo === 'pedra') {
+        const base = hex(o.cor, '#9A9AA8');
+        const R = rng(o.sem + 'p');
+        c.fillStyle = 'rgba(0,0,0,0.18)'; c.beginPath(); c.ellipse(X, Yb, w * 0.48, h * 0.08, 0, 0, TAU); c.fill();
+        c.fillStyle = base; c.strokeStyle = tom(base, -0.5); c.lineWidth = Math.max(1, 0.03 * h);
+        c.beginPath(); c.moveTo(X - w * 0.46, Yb - h * 0.12);
+        c.bezierCurveTo(X - w * 0.55, Yb - h * 0.75, X - w * 0.1, Yb - h * 1.05, X + w * 0.18, Yb - h * 0.95);
+        c.bezierCurveTo(X + w * 0.52, Yb - h * 0.85, X + w * 0.56, Yb - h * 0.3, X + w * 0.44, Yb - h * 0.06);
+        c.quadraticCurveTo(X, Yb + h * 0.03, X - w * 0.46, Yb - h * 0.12); c.closePath(); c.fill(); c.stroke();
+        c.save(); c.clip();
+        c.fillStyle = tom(base, -0.18); c.beginPath(); c.ellipse(X + w * 0.25, Yb - h * 0.15, w * 0.45, h * 0.35, -0.3, 0, TAU); c.fill();
+        c.fillStyle = tom(base, 0.35); c.beginPath(); c.ellipse(X - w * 0.2, Yb - h * 0.75, w * 0.16, h * 0.08, -0.4, 0, TAU); c.fill();
+        for (let i = 0; i < 5; i++) { c.fillStyle = tom(base, -0.3); circulo(X + (R() - 0.5) * w * 0.7, Yb - h * (0.2 + R() * 0.6), w * 0.02); c.fill(); }
+        c.restore();
+        if (o.mascote) carinha(X, Yb - h * 0.5, h * 0.36, ex, t);
+      } else {
+        const base = hex(o.cor, '#C98A4B');
+        c.fillStyle = base; c.strokeStyle = tom(base, -0.5); c.lineWidth = Math.max(1, 0.02 * h);
+        U.rr(c, X - w / 2, Yb - h, w, h, Math.min(w, h) * 0.2); c.fill(); c.stroke();
+        if (o.mascote) carinha(X, Yb - h * 0.5, Math.min(w, h) * 0.4, ex, t);
+      }
+    }
+
+    /* um objeto na tela. Grande demais vira "horizonte" (a superficie que sobe) */
+    function desenharObjeto(i, st, V, t, ex) {
+      const o = OBS[i], p = posObj(i, st);
+      const X = W / 2 + (p.x - st.cx) / V, Y = HC - (p.y - st.cy) / V;
+      const w = o.w / V, h = o.h / V;
+      if (Math.max(w, h) < 0.8) return null;
+      if (X + w < -W || X - w > 2 * W || Y + h < -H || Y - h > 2 * H) return { X, Y, w, h, fora: true };
+      if (o.chao) {
+        const Yb = Y + h / 2;
+        if (h > H * 40) return { X, Y, w, h };
+        desenharChao(o, X, Yb, w, h, t, ex);
+        return { X, Y, w, h };
+      }
+      const r = o.h / 2 / V;
+      if (r > 12000) {
+        /* superficie quase plana: preenche do topo ate o fim da tela */
+        const topo = Y - r, cor = superficieHex(o);
+        const difuso = DIFUSO[o.tipo];
+        if (topo < H) {
+          const y0 = Math.max(0, topo);
+          if (difuso) {
+            const g = c.createLinearGradient(0, topo - 420 * S, 0, topo + 900 * S);
+            g.addColorStop(0, rgba(cor, 0)); g.addColorStop(0.45, rgba(cor, 0.22)); g.addColorStop(1, rgba(cor, 0.36));
+            c.fillStyle = g; c.fillRect(0, Math.max(0, topo - 420 * S), W, H);
+          } else {
+            const g = c.createLinearGradient(0, topo, 0, topo + H);
+            g.addColorStop(0, tom(cor, 0.12)); g.addColorStop(1, tom(cor, -0.3));
+            c.fillStyle = g; c.fillRect(0, y0, W, H - y0);
+            if (o.tipo === 'estrela' || o.tipo === 'buraco_negro') {
+              const gl = c.createLinearGradient(0, topo - 300 * S, 0, topo);
+              gl.addColorStop(0, rgba(o.tipo === 'estrela' ? cor : '#FF9A3C', 0)); gl.addColorStop(1, rgba(o.tipo === 'estrela' ? cor : '#FF9A3C', 0.55));
+              c.fillStyle = gl; c.fillRect(0, topo - 300 * S, W, 300 * S);
+            }
+            c.fillStyle = rgba(o.tipo === 'buraco_negro' ? '#FFD08A' : '#FFFFFF', o.tipo === 'buraco_negro' ? 0.8 : 0.22); c.fillRect(0, topo, W, Math.max(3, 7 * S));
+          }
+        }
+        return { X, Y, w, h };
+      }
+      if (o.tipo === 'nebulosa' && r > 0.5 * H) {
+        /* nebulosa maior que a tela: nuvem macia (sem borda dura), cruzando com o desenho */
+        const kn = clamp((r - 0.5 * H) / (0.5 * H), 0, 1), cor = superficieHex(o);
+        const g = c.createRadialGradient(X, Y, 0, X, Y, r * 1.08);
+        g.addColorStop(0, rgba(tom(cor, 0.35), 0.62)); g.addColorStop(0.6, rgba(cor, 0.5));
+        g.addColorStop(0.92, rgba(cor, 0.36)); g.addColorStop(1, rgba(cor, 0));
+        c.save(); c.globalAlpha = kn; c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
+        if (kn < 1) { c.save(); c.globalAlpha = 1 - kn; desenharRedondo(o, X, Y, r, t, ex); c.restore(); }
+        return { X, Y, w, h };
+      }
+      desenharRedondo(o, X, Y, r, t, ex);
+      return { X, Y, w, h };
+    }
+    function superficieHex(o) {
+      const pad = { terra: '#3F9E55', lua: '#C9CCD8', estrela: '#FFB52E', buraco_negro: '#050505', nebulosa: '#C93F8F', galaxia: '#2C4FA8',
+        aglomerado: '#241C5E', universo: '#170F45', sistema: '#1D2C7A', planeta: '#C8693A', gasoso: '#D9A066', aneis: '#D9A066' };
+      return hex(o.tipo === 'terra' ? null : o.cor, pad[o.tipo] || '#8A90B0');
+    }
+
+    /* ---------- textos ---------- */
+    function texto(s, x, y, px, cor, fonte, alinhar, maxW) {
+      c.font = px + 'px ' + (fonte || FONTE);
+      let sz = px;
+      if (maxW) { while (c.measureText(s).width > maxW && sz > 18) { sz -= 2; c.font = sz + 'px ' + (fonte || FONTE); } }
+      c.textAlign = alinhar || 'center'; c.textBaseline = 'middle';
+      c.fillStyle = 'rgba(10,8,30,0.55)'; c.fillText(s, x + 3 * S, y + 5 * S);
+      c.fillStyle = cor; c.fillText(s, x, y);
+      return c.measureText(s).width;
+    }
+    function espacado(s, x, y, px, cor, esp) {
+      c.font = '600 ' + px + 'px ' + FONTE_FINA; c.textBaseline = 'middle'; c.textAlign = 'left';
+      const ls = [...s], ws = ls.map(ch => c.measureText(ch).width), tot = ws.reduce((a, b) => a + b, 0) + esp * (ls.length - 1);
+      let xx = x - tot / 2;
+      ls.forEach((ch, i) => { c.fillStyle = 'rgba(10,8,30,0.5)'; c.fillText(ch, xx + 2 * S, y + 2 * S); c.fillStyle = cor; c.fillText(ch, xx, y); xx += ws[i] + esp; });
+    }
+    function icone(X, Y, r, ex, t) {
+      const tipo = OBS[0].tipo;
+      c.save();
+      if (tipo === 'inseto') {
+        const base = hex(OBS[0].cor, '#B8452A');
+        c.strokeStyle = tom(base, -0.5); c.lineWidth = Math.max(1, r * 0.12); c.lineCap = 'round';
+        c.beginPath(); c.moveTo(X - r * 0.35, Y - r * 0.8); c.lineTo(X - r * 0.55, Y - r * 1.35); c.moveTo(X + r * 0.35, Y - r * 0.8); c.lineTo(X + r * 0.55, Y - r * 1.35); c.stroke();
+        c.fillStyle = base; circulo(X, Y, r); c.fill(); c.lineWidth = Math.max(1, r * 0.08); c.stroke();
+        carinha(X, Y + r * 0.05, r * 0.85, ex, t);
+      } else if (tipo === 'pessoa') {
+        c.fillStyle = '#E9B48A'; circulo(X, Y, r); c.fill();
+        c.fillStyle = '#3B2416'; c.beginPath(); c.arc(X, Y - r * 0.05, r * 1.04, Math.PI * 1.05, Math.PI * 1.95); c.fill();
+        carinha(X, Y + r * 0.18, r * 0.75, ex, t);
+      } else if (tipo === 'pedra') {
+        const base = hex(OBS[0].cor, '#9A9AA8');
+        c.fillStyle = base; c.strokeStyle = tom(base, -0.5); c.lineWidth = Math.max(1, r * 0.08);
+        c.beginPath(); c.ellipse(X, Y, r * 1.1, r * 0.88, -0.15, 0, TAU); c.fill(); c.stroke();
+        carinha(X, Y + r * 0.05, r * 0.8, ex, t);
+      } else {
+        desenharRedondo(Object.assign({}, OBS[0], { mascote: false }), X, Y, r, t, ex);
+        carinha(X, Y + r * 0.06, r * 0.66, ex, t);
+      }
+      c.restore();
+    }
+
+    function velocidade(t) {
+      const a = estado(Math.max(0, t - 1 / 30)).L, b = estado(t + 1 / 30).L;
+      return Math.abs(b - a) * 15;
+    }
+
+    function quadro(t) {
+      const st = estado(t), V = Math.exp(st.L);
+      const ex = expressao(st.N);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalAlpha = 1;
+      fundo(st, t, velocidade(t));
+      /* do maior visivel ao menor: o menor fica por cima */
+      const ate = st.j;
+      const pos = [];
+      for (let i = ate; i >= 0; i--) {
+        /* so' o atual e o anterior; o de antes some enquanto o novo sobe */
+        if (i < ate - 2) continue;
+        if (i === ate - 2) {
+          const a = st.final >= 0 ? 0 : 1 - st.e;
+          if (a <= 0.02) continue;
+          c.save(); c.globalAlpha = a; pos[i] = desenharObjeto(i, st, V, t, ex); c.restore();
+          continue;
+        }
+        pos[i] = desenharObjeto(i, st, V, t, ex);
+      }
+      /* rotulo-ponteiro no anterior */
+      const alvoRot = st.final >= 0 ? (FINAL.aqui ? -1 : N - 2) : st.j - 1;
+      if (alvoRot >= 0 && pos[alvoRot] && !pos[alvoRot].fora) {
+        const q = pos[alvoRot], tam = Math.max(q.w, q.h);
+        const ap = st.final >= 0 ? 1 : clamp((st.e - 0.85) / 0.15, 0, 1);
+        if (tam < 0.22 * W && ap > 0) {
+          const p = posObj(alvoRot, st), o = OBS[alvoRot];
+          const yc = o.chao ? q.Y : q.Y;
+          const rr = Math.max(13 * S, tam * 0.62);
+          c.save(); c.globalAlpha = ap;
+          c.strokeStyle = OURO; c.lineWidth = 3 * S; circulo(q.X, yc, rr); c.stroke();
+          const lado = q.X > W * 0.62 ? -1 : 1;
+          c.beginPath(); c.moveTo(q.X + lado * rr, yc); c.lineTo(q.X + lado * (rr + 16 * S), yc); c.stroke();
+          c.font = Math.round(34 * S) + 'px ' + FONTE; c.textAlign = lado > 0 ? 'left' : 'right'; c.textBaseline = 'middle';
+          c.fillStyle = 'rgba(10,8,30,0.6)'; c.fillText(o.nome.toUpperCase(), q.X + lado * (rr + 22 * S) + 2 * S, yc + 3 * S);
+          c.fillStyle = OURO; c.fillText(o.nome.toUpperCase(), q.X + lado * (rr + 22 * S), yc);
+          c.restore();
+          void p;
+        }
+      }
+      /* flash no pouso dos saltos grandes */
+      if (st.final < 0 && st.j > 0) {
+        const D = st.D || 2.2, dk = (st.k - 0.6) * D;
+        const salto = OBS[st.j].L - OBS[st.j - 1].L;
+        if (dk > -0.02 && dk < 0.25 && salto > 4) { c.fillStyle = 'rgba(255,255,255,' + (0.16 * (1 - dk / 0.25)) + ')'; c.fillRect(0, 0, W, H); }
+      }
+      /* contador, nome e linha ciano */
+      const fadeTopo = st.final >= 0 ? clamp(1 - st.tf / 0.3, 0, 1) : 1;
+      if (fadeTopo > 0) {
+        c.save(); c.globalAlpha = fadeTopo;
+        const n = st.N;
+        const num = n < 1.5 && st.final < 0 ? '1' : '≈ ' + formatar(n);
+        let laranja = 0;
+        if (st.final < 0 && st.j > 0) { const dk = t - st.landT; laranja = dk >= 0 && dk < 1.1 ? (dk < 0.8 ? 1 : 1 - (dk - 0.8) / 0.3) : 0; }
+        if (st.final >= 0) laranja = 1;
+        const pop = st.final < 0 && st.j > 0 ? 1 + 0.08 * Math.max(0, Math.sin(clamp((t - st.landT) / 0.25, 0, 1) * Math.PI)) : 1;
+        let px = Math.round(138 * S * pop);
+        c.font = px + 'px ' + FONTE;
+        let tw = c.measureText(num).width, ir = 0.42 * px, gap = 14 * S;
+        while (tw + gap + 2 * ir > 0.92 * W && px > 60) { px -= 4; c.font = px + 'px ' + FONTE; tw = c.measureText(num).width; ir = 0.42 * px; }
+        const total = tw + gap + 2 * ir, x0 = W / 2 - total / 2, yN = 0.112 * H;
+        texto(num, x0 + tw / 2, yN, px, laranja > 0.5 ? LARANJA : '#FFFFFF');
+        icone(x0 + tw + gap + ir, yN - 4 * S, ir, ex, t);
+        /* nome: o do objeto atual depois que ele aparece; antes, o anterior */
+        let nomeIdx = st.j, ap = 1;
+        /* como a referencia: o nome do anterior fica ate o novo aparecer, troca rapida (sem buraco sem nome) */
+        if (st.final < 0 && st.j > 0 && st.k < 0.46) { nomeIdx = st.j - 1; ap = clamp((0.46 - st.k) / 0.04, 0, 1); }
+        else if (st.final < 0 && st.j > 0) ap = clamp((st.k - 0.46) / 0.05, 0, 1);
+        if (ap > 0) {
+          c.globalAlpha = fadeTopo * ap;
+          const nome = OBS[nomeIdx].nome.toUpperCase();
+          texto(nome, W / 2, 0.172 * H, Math.round(84 * S), '#FFFFFF', FONTE, 'center', W * 0.9);
+          const linha = nomeIdx === 0 ? '≈ ' + medida(OBS[0].tamanho_m) + (MODO === 'inside' ? ' WIDE' : ' LONG') : LINHA_U;
+          espacado(linha, W / 2, 0.205 * H, Math.round(32 * S), CIANO, 3 * S);
+        }
+        c.restore();
+      }
+      /* fecho */
+      if (st.final >= 0) {
+        const tf = st.tf, perg = String(FINAL.pergunta || 'WHERE DOES IT END?').toUpperCase(), resp = String(FINAL.resposta || '').toUpperCase();
+        const t1 = resp ? 1.35 : 1e9;
+        const aP = clamp((tf - 0.12) / 0.25, 0, 1) * (tf < t1 ? 1 : clamp(1 - (tf - t1) / 0.2, 0, 1));
+        const linhasDe = (s, px) => {
+          c.font = px + 'px ' + FONTE;
+          const ws = s.split(/\s+/).filter(Boolean);
+          if (ws.length >= 3 && c.measureText(s).width > W * 0.5) {
+            let melhor = null;
+            for (let i = 1; i < ws.length; i++) { const a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '); const d = Math.max(c.measureText(a).width, c.measureText(b).width); if (!melhor || d < melhor[0]) melhor = [d, [a, b]]; }
+            if (melhor[0] <= W * 0.9) return melhor[1];
+          }
+          return U.linhas(c, s, W * 0.86).slice(0, 3);
+        };
+        if (aP > 0) {
+          const px = Math.round(124 * S), ls = linhasDe(perg, px);
+          c.save(); c.globalAlpha = aP;
+          const dy = (1 - suave(clamp((tf - 0.12) / 0.3, 0, 1))) * -30 * S;
+          ls.forEach((l, i) => texto(l, W / 2, 0.112 * H + i * px * 1.02 + dy, px, i === ls.length - 1 && ls.length > 1 ? LARANJA : '#FFFFFF', FONTE, 'center', W * 0.9));
+          c.restore();
+        }
+        if (resp && tf >= t1 + 0.18) {
+          const a = clamp((tf - t1 - 0.18) / 0.25, 0, 1), px = Math.round(112 * S), ls = linhasDe(resp, px);
+          const esc = 1 + 0.12 * (1 - suave(clamp((tf - t1 - 0.18) / 0.3, 0, 1)));
+          c.save(); c.globalAlpha = a;
+          c.translate(W / 2, 0.15 * H); c.scale(esc, esc); c.translate(-W / 2, -0.15 * H);
+          ls.forEach((l, i) => texto(l, W / 2, 0.112 * H + i * px * 1.02, px, i === 0 && ls.length > 1 ? '#FFFFFF' : LARANJA, FONTE, 'center', W * 0.9));
+          c.restore();
+        }
+        if (FINAL.aqui) {
+          const p = posObj(0, st), X = W / 2 + (p.x - st.cx) / V, Y = HC - (p.y - st.cy) / V;
+          const a = clamp((tf - 0.5) / 0.3, 0, 1);
+          if (a > 0 && Y > 0 && Y < H) {
+            c.save(); c.globalAlpha = a; c.strokeStyle = OURO; c.lineWidth = 3 * S;
+            circulo(X, Y, 12 * S); c.stroke(); c.fillStyle = OURO; circulo(X, Y, 3 * S); c.fill();
+            c.font = Math.round(34 * S) + 'px ' + FONTE; c.textAlign = 'center'; c.textBaseline = 'middle';
+            c.fillStyle = 'rgba(10,8,30,0.6)'; c.fillText(String(FINAL.aqui).toUpperCase(), X + 2 * S, Y - 34 * S + 3 * S);
+            c.fillStyle = OURO; c.fillText(String(FINAL.aqui).toUpperCase(), X, Y - 34 * S);
+            c.restore();
+          }
+        }
+      }
+    }
+
+    return { quadro, estado, objetos: OBS };
+  }
+
+  const M = typeof MOTORES !== 'undefined' ? MOTORES : (G.MOTORES = G.MOTORES || {});
+  M.mergulho = { criar, formatar, linhaDoTempo, contagem, objetos, fontes: ['80px Anton', '600 40px Oswald'] };
+})(typeof window !== 'undefined' ? window : globalThis);

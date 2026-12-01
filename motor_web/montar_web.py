@@ -97,6 +97,9 @@ EFEITO_DA_ACAO = {
     # ~0,35 da cena, as moleculas entram, o efeito acende em ~0,3
     "micro": {"corte": [("whoosh", 0.03, 0.5)], "aplica": [("gole", 0.33, 0.8), ("pop", 0.5, 0.5)], "molecula": [("pop", 0.02, 0.7), ("plim", 0.3, 0.5)],
               "entra": [("whoosh", 0.08, 0.6)], "efeito": [("plim", 0.3, 0.7)], "dado": [("pop", 0.08, 0.6), ("plim", 0.3, 0.5)]},
+    # 30/11: MERGULHO (Size Dive, mudo): whoosh na saida de cada objeto (o zoom-out acelera em 0..0,6 da cena),
+    # "pop" leve no pouso (contador fica laranja) e impacto no texto final
+    "mergulho": {"item": [("whoosh", 0.0, 1.0), ("pop", 0.6, 0.35)], "final": [("thud", 0.02, 1.2), ("whoosh", 0.0, 0.6), ("plim", 0.4, 0.5)]},
 }
 # O PERFIL DE EFEITOS de cada estilo (sfx.PERFIL, 22/10): o acervo gravado
 # que o canal usa. Pixel soa 8-bit; quiz, relogio; o resto, o mundo real.
@@ -210,8 +213,67 @@ def _aparar_inicio(wav, marcas, folga=0.03):
         return novas, w.getnframes() / float(w.getframerate())
 
 
+# 30/11: MERGULHO -- a linha do tempo sai dos ITENS (o roteiro nao tem cenas): unidade 2,0 s, cada objeto
+# 2,0-2,6 s (salto maior, cena maior) e o fecho 3,6 s. Igual a `MERGULHO.linhaDoTempo` (estilos/mergulho.js).
+MERGULHO_UNIDADE_S, MERGULHO_FINAL_S = 2.0, 3.6
+
+
+def _cenas_mergulho(spec):
+    import math
+    un = spec.get("unidade") or {}
+    ant = float(un.get("tamanho_m") or 0.005)
+    cenas = [{"acao": "unidade", "item": 0, "dur_s": MERGULHO_UNIDADE_S}]
+    j = 0
+    for it in spec.get("itens") or []:
+        try:
+            s = float((it or {}).get("tamanho_m"))
+        except (TypeError, ValueError):
+            continue
+        if not s > ant * 1.05:
+            continue
+        j += 1
+        d = max(2.0, min(2.6, 2.0 + 0.1 * math.log10(max(1.0, s / ant))))
+        cenas.append({"acao": "item", "item": j, "dur_s": round(d, 3), "texto": str(it.get("nome") or "")})
+        ant = s
+    cenas.append({"acao": "final", "dur_s": MERGULHO_FINAL_S, "texto": str((spec.get("final") or {}).get("pergunta") or "")})
+    return cenas
+
+
+def trilha_crescendo(spec, tmp, semente, genero="epico"):
+    """30/11 (MERGULHO, mudo): a trilha e' a protagonista e cresce do inicio ao fecho, como na referencia
+    (LRA ~5): -7 dB no 1o segundo ate' 0 dB quando o texto final entra, segura ate' o fim. Sem ducking (nao ha voz)."""
+    try:
+        import numpy as np
+        import trilha_biblioteca as TB
+        dur = float(spec["dur_s"]) + 0.5
+        a, rot = TB.faixa_para(genero, semente, dur, os.path.join(tmp, "m-faixa.wav"))
+        if not a:
+            return None
+        x, sr = SFX._ler_wav(a)
+        n = int(dur * sr)
+        x = np.resize(x, n).astype(np.float32)
+        tt = np.arange(n) / float(sr)
+        fim = next((c["ini"] for c in spec["cenas"] if c.get("acao") == "final"), dur - 3.6)
+        k = np.clip(tt / max(1.0, fim), 0, 1)
+        g = 10 ** ((-7.0 + 7.0 * k ** 1.3) / 20.0)
+        sai = np.clip((dur - 0.3 - tt) / 0.6, 0, 1)
+        y = x * g * (0.15 + 0.85 * sai)
+        y *= 0.9 / max(1e-6, float(np.max(np.abs(y))))
+        dst = os.path.join(tmp, "m-crescendo.wav")
+        with wave.open(dst, "wb") as f:
+            f.setnchannels(1); f.setsampwidth(2); f.setframerate(sr); f.writeframes((y * 32767).astype("<i2").tobytes())
+        print(f"[musica] mergulho: crescendo -7 -> 0 dB ({rot})")
+        return dst
+    except Exception as e:                                   # noqa: BLE001 -- trilha e' melhoria
+        print(f"[musica] mergulho: sem crescendo ({e})")
+        return None
+
+
 def linha_do_tempo(spec, tmp, modo_tts):
     """Duracao de cada cena e, nos narrados, a voz e as palavras."""
+    if spec.get("estilo") == "mergulho":
+        spec["cenas"] = _cenas_mergulho(spec)
+        spec["narrado"] = False
     cenas, t, palavras, faixas, respiros = spec["cenas"], 0.0, [], [], []
     narrado = bool(spec.get("narrado"))
     if narrado:
@@ -477,6 +539,10 @@ def main():
     SFX.PERFIL = PERFIL_SFX.get(est, "padrao")
     if spec.get("estilo") == "quiz" and musica is not None:
         arq = trilha_quiz(spec, tmp, musica.get("semente", "quiz"))
+        if arq:
+            musica = dict(musica, arquivo=arq)
+    if est == "mergulho" and musica is not None:
+        arq = trilha_crescendo(spec, tmp, musica.get("semente", "mergulho"), musica.get("genero") or "epico")
         if arq:
             musica = dict(musica, arquivo=arq)
     mix = SFX.mixar(voz, eventos_sonoros(spec), os.path.join(tmp, "mix.wav"), musica=musica, dur_s=spec["dur_s"],

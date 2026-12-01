@@ -45,6 +45,7 @@ export function prepararSpec(entrada) {
   }
  }
  if(spec.estilo==='escala' && (!Array.isArray(spec.itens)||!spec.itens.length))erros.push('escala sem itens');
+ if(spec.estilo==='mergulho' && (!Array.isArray(spec.itens)||spec.itens.length<2||!(Number(spec.unidade?.tamanho_m)>0)))erros.push('mergulho sem unidade ou itens');
  if(spec.estilo==='animal' && !spec.animal?.partes?.length)erros.push('animal sem partes: fallback não é modelo apto a publicar');
  if(spec.estilo==='orbita') {spec.data_referencia ??='2000-01-01T12:00:00Z';if(!Number.isFinite(Date.parse(spec.data_referencia)))erros.push('data_referencia inválida');}
  if(spec.estilo==='enem')spec.cenas.forEach((c,i)=>{
