@@ -20,12 +20,17 @@ for rid, i in minha + resto[k::n]:
     cena = d['cenas'][i]
     dst = f"saida/{rid}_plano{i:02d}.jpg"
     p = R.prompt_do_plano(preset, cena); sem = R._semente(spec, i, cena, preset)
+    trocas = json.load(open(f"{base}/trocas.json")) if os.path.exists(f"{base}/trocas.json") else {}
+    filtro = False
     for t in range(3):
+        if t > 0 and f"{rid}/{i}" in trocas and filtro:
+            p = R.prompt_do_plano(preset, dict(cena, visual=trocas[f"{rid}/{i}"])); print(rid, i, 'troca de visual (filtro)', flush=True)
         try:
             r = c.predict(prompt=p, seed=sem, randomize_seed=False, width=768, height=1344, num_inference_steps=4, api_name="/infer")
             Image.open(r[0]).convert('RGB').save(dst, quality=92); print(rid, i, 'ok', flush=True); seguidas = 0; break
         except Exception as e:
-            print(rid, i, 'erro', str(e)[:300], flush=True); time.sleep(15 * (t + 1))
-    else:
-        seguidas += 1
-        if seguidas >= 2: print('cota esgotada neste IP, parando', flush=True); break
+            print(rid, i, 'erro', str(e)[:300], flush=True)
+            filtro = 'content filter' in str(e)
+            if 'runs limit' in str(e) or 'quota' in str(e): seguidas += 1; break
+            time.sleep(15 * (t + 1))
+    if seguidas >= 2: print('cota esgotada neste IP, parando', flush=True); break
