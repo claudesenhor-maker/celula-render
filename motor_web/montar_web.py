@@ -184,6 +184,45 @@ def _masterizar(mix, alvo):
     return base + medido + ",aresample=48000,alimiter=limit=0.75:level=0"
 
 
+def _medir_lufs(arq):
+    """(I, LRA, TP) do arquivo pelo ebur128 do ffmpeg."""
+    import re
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", arq, "-af", "ebur128=peak=true", "-f", "null", "-"],
+                       capture_output=True, text=True, check=True)
+    resumo = r.stderr[r.stderr.rindex("Summary"):]
+    num = lambda k: float(re.search(k + r":\s*(-?[\d.]+|-inf)", resumo).group(1).replace("-inf", "-99"))
+    return num("I"), num("LRA"), num("Peak")
+
+
+def _masterizar_linear(mix, tmp, alvo):
+    """01/12 (MERGULHO r2): ganho LINEAR ate' o alvo + limitador de pico, sem loudnorm dinamico.
+
+    O loudnorm (linear=true) cai no modo dinamico quando o ganho estouraria o pico, e no r1 os
+    mudos sairam a -14,8/-15,4 LUFS com LRA 1,8-3,6 (o crescendo da trilha achatado). Aqui: mede,
+    aplica o ganho, limita a TP-1,2 dBFS (folga do AAC) e corrige o ganho pelo que o limitador comeu
+    (ate' 6 passadas). Devolve o WAV 48 kHz pronto, ou None se algo falhar (cai no _masterizar)."""
+    import re
+    par = dict(re.findall(r"(\w+)=(-?[\d.]+)", alvo))
+    alvo_i, tp = float(par.get("I", -13.5)), float(par.get("TP", -1.5))
+    lim = 10 ** ((tp - 1.2) / 20.0)
+    try:
+        i0, _, _ = _medir_lufs(mix)
+        g, dst = alvo_i - i0, os.path.join(tmp, "mix-master.wav")
+        for _ in range(6):
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mix, "-af",
+                            f"aresample=48000,volume={g:.2f}dB,alimiter=limit={lim:.4f}:level=0:attack=3:release=60",
+                            "-ar", "48000", "-c:a", "pcm_s16le", dst], check=True)
+            i, lra, pk = _medir_lufs(dst)
+            if abs(i - alvo_i) <= 0.08:
+                break
+            g += 1.4 * (alvo_i - i)
+        print(f"[web] master linear: {i:.1f} LUFS, LRA {lra:.1f}, pico {pk:.1f} dBFS (ganho {g:+.1f} dB)")
+        return dst
+    except Exception as e:                           # noqa: BLE001
+        print(f"[web] master linear falhou ({e}); loudnorm")
+        return None
+
+
 def _silencio(caminho, dur, sr=SFX.SR):
     with wave.open(caminho, "w") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
@@ -216,6 +255,8 @@ def _aparar_inicio(wav, marcas, folga=0.03):
 # 30/11: MERGULHO -- a linha do tempo sai dos ITENS (o roteiro nao tem cenas): unidade 2,0 s, cada objeto
 # 2,0-2,6 s (salto maior, cena maior) e o fecho 3,6 s. Igual a `MERGULHO.linhaDoTempo` (estilos/mergulho.js).
 MERGULHO_UNIDADE_S, MERGULHO_FINAL_S = 2.0, 3.6
+# r2 (01/12): o limitador do master come ~1/3 da faixa dinamica; -7 dB dava LRA 1,8-3,6 (ref.: 4,8)
+MERGULHO_CRESCENDO_DB = 12.0
 
 
 def _cenas_mergulho(spec):
@@ -255,14 +296,14 @@ def trilha_crescendo(spec, tmp, semente, genero="epico"):
         tt = np.arange(n) / float(sr)
         fim = next((c["ini"] for c in spec["cenas"] if c.get("acao") == "final"), dur - 3.6)
         k = np.clip(tt / max(1.0, fim), 0, 1)
-        g = 10 ** ((-7.0 + 7.0 * k ** 1.3) / 20.0)
+        g = 10 ** ((-MERGULHO_CRESCENDO_DB + MERGULHO_CRESCENDO_DB * k ** 1.3) / 20.0)
         sai = np.clip((dur - 0.3 - tt) / 0.6, 0, 1)
         y = x * g * (0.15 + 0.85 * sai)
         y *= 0.9 / max(1e-6, float(np.max(np.abs(y))))
         dst = os.path.join(tmp, "m-crescendo.wav")
         with wave.open(dst, "wb") as f:
             f.setnchannels(1); f.setsampwidth(2); f.setframerate(sr); f.writeframes((y * 32767).astype("<i2").tobytes())
-        print(f"[musica] mergulho: crescendo -7 -> 0 dB ({rot})")
+        print(f"[musica] mergulho: crescendo -{MERGULHO_CRESCENDO_DB:g} -> 0 dB ({rot})")
         return dst
     except Exception as e:                                   # noqa: BLE001 -- trilha e' melhoria
         print(f"[musica] mergulho: sem crescendo ({e})")
@@ -551,8 +592,10 @@ def main():
     # num volume. -14 LUFS e' o alvo do YouTube (ele abaixa o que passa disso).
     # 48 kHz/192k: a cama de faixa real (`trilha_biblioteca`) tem brilho acima
     # de 12 kHz que a saida a 24 kHz cortava.
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mudo, "-i", mix, "-c:v", "copy",
-                    "-af", _masterizar(mix, fmt.get("loudnorm") or "loudnorm=I=-14:LRA=11:TP=-1.5"), "-ar", "48000",
+    alvo_ln = fmt.get("loudnorm") or "loudnorm=I=-14:LRA=11:TP=-1.5"
+    mestre = _masterizar_linear(mix, tmp, alvo_ln) if fmt.get("master") == "linear" else None
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mudo, "-i", mestre or mix, "-c:v", "copy",
+                    "-af", "anull" if mestre else _masterizar(mix, alvo_ln), "-ar", "48000",
                     "-c:a", "aac", "-b:a", "192k", "-shortest", a.saida], check=True)
     json.dump(spec, open(os.path.splitext(a.saida)[0] + "_spec_render.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"[web] ok {a.saida} ({spec['dur_s']:.1f} s)")

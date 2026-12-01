@@ -27,6 +27,7 @@
     'VIGINTILLION'];
   const FONTE = '"Anton", "Bebas Neue", "Oswald", Impact, sans-serif';
   const FONTE_FINA = '"Oswald", "Anton", sans-serif';
+  const TROCA_NOME = 0.14;
   const LARANJA = '#FF9F1C', CIANO = '#4FE3F0', OURO = '#FFC94B';
 
   /* ---------- numeros ---------- */
@@ -82,7 +83,7 @@
   function caixa(tipo, s) {
     switch (tipo) {
       case 'inseto': return [s, s * 0.55];
-      case 'pessoa': return [s * 0.36, s];
+      case 'pessoa': return [s * 0.3, s];
       case 'torre': return [s * 0.16, s];
       case 'predio': return [s * 0.34, s];
       case 'montanha': return [s * 2.1, s];
@@ -185,7 +186,10 @@
     OBS.forEach((o, j) => {
       const [w, h] = caixa(o.tipo, o.tamanho_m);
       o.w = w; o.h = h; o.chao = j <= ultimoChao;
-      o.x = (o.chao && j > 0) ? -(0.5 * w + 0.12 * w) : 0;
+      /* no chao, o novo fica COLADO a' esquerda do anterior (r2: com o deslocamento proporcional ao proprio
+         tamanho, o novo nascia fora da tela e a camera arrastava o anterior para fora -- quadro vazio) */
+      const ant = j > 0 ? OBS[j - 1] : null;
+      o.x = (o.chao && ant) ? ant.x - 0.5 * ant.w - 0.1 * ant.w - 0.5 * w : 0;
       o.cy = h / 2;
       /* metros por pixel no pouso: cabe em 62% da largura e 34% da altura */
       const fitW = (o.tipo === 'montanha' ? 0.86 : 0.62) * W, fitH = (o.chao ? 0.34 : 0.40) * H;
@@ -509,7 +513,8 @@
           const viz = nos.map((q, k) => [k, (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2]).filter(v => v[0] !== i).sort((a, b) => a[1] - b[1]).slice(0, 3);
           for (const [k] of viz) { c.moveTo(p[0], p[1]); c.lineTo(nos[k][0], nos[k][1]); }
         });
-        if (!uni) nos.forEach(p => { c.moveTo(X, Y); c.lineTo(p[0], p[1]); });
+        /* raios ao centro so' com o aglomerado inteiro na tela (r2: gigante, viravam riscos soltos) */
+        if (!uni && r < 0.6 * H) nos.forEach(p => { c.moveTo(X, Y); c.lineTo(p[0], p[1]); });
         c.stroke();
         c.fillStyle = '#EDE6FF';
         nos.forEach(p => { circulo(p[0], p[1], Math.max(0.7, r * 0.012)); c.fill(); });
@@ -612,8 +617,14 @@
         c.beginPath(); c.moveTo(X, Yb - h); c.lineTo(X - w * 0.12, Yb - h * 0.76); c.lineTo(X - w * 0.05, Yb - h * 0.8); c.lineTo(X, Yb - h * 0.73);
         c.lineTo(X + w * 0.05, Yb - h * 0.8); c.lineTo(X + w * 0.12, Yb - h * 0.76); c.closePath(); c.fill();
       } else if (tipo === 'arvore') {
-        c.fillStyle = '#7A4B2A'; c.fillRect(X - w * 0.08, Yb - h * 0.45, w * 0.16, h * 0.45);
-        c.fillStyle = hex(o.cor, '#3FA34D'); circulo(X, Yb - h * 0.66, w * 0.5); c.fill();
+        /* sequoia: tronco largo avermelhado e copa em tufos empilhados (r2) */
+        const folha = hex(o.cor, '#3FA34D'), lw = Math.max(1, 0.005 * h);
+        c.fillStyle = '#8A4B2C'; c.strokeStyle = '#4A2614'; c.lineWidth = lw;
+        c.beginPath(); c.moveTo(X - w * 0.13, Yb); c.lineTo(X - w * 0.06, Yb - h * 0.62); c.lineTo(X + w * 0.06, Yb - h * 0.62); c.lineTo(X + w * 0.13, Yb); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = 'rgba(40,15,5,0.25)'; c.fillRect(X + w * 0.02, Yb - h * 0.6, w * 0.05, h * 0.6);
+        const tufos = [[0, 0.93, 0.2], [-0.12, 0.8, 0.26], [0.13, 0.74, 0.25], [-0.16, 0.6, 0.27], [0.17, 0.55, 0.26], [0, 0.68, 0.3], [-0.05, 0.45, 0.22], [0.08, 0.42, 0.2]];
+        for (const [dx, dy, rr] of tufos) { c.fillStyle = tom(folha, -0.12); circulo(X + dx * w, Yb - dy * h, rr * w); c.fill(); }
+        for (const [dx, dy, rr] of tufos) { c.fillStyle = folha; circulo(X + dx * w - rr * w * 0.12, Yb - dy * h - rr * w * 0.12, rr * w * 0.82); c.fill(); }
       } else if (tipo === 'pedra') {
         const base = hex(o.cor, '#9A9AA8');
         const R = rng(o.sem + 'p');
@@ -637,6 +648,23 @@
       }
     }
 
+    /* objeto de chao grande demais para o desenho inteiro: so' a parte de baixo, em retangulos recortados
+       (r2: antes nao desenhava nada e o quadro do novo objeto ficava so' ceu e grama) */
+    function paredeChao(o, X, Yb, w, h) {
+      const ret = (x0, x1, y0, y1, cor) => {
+        const a = Math.max(-10, x0), b = Math.min(W + 10, x1), cA = Math.max(-10, y0), d = Math.min(H + 10, y1);
+        if (b > a && d > cA) { c.fillStyle = cor; c.fillRect(a, cA, b - a, d - cA); }
+      };
+      if (o.tipo === 'pessoa') {
+        ret(X - 0.115 * h, X - 0.01 * h, Yb - 0.5 * h, Yb, '#2E3A63'); ret(X + 0.01 * h, X + 0.115 * h, Yb - 0.5 * h, Yb, '#2E3A63');
+        ret(X - 0.14 * h, X - 0.02 * h, Yb - 0.035 * h, Yb, '#1F2230'); ret(X + 0.02 * h, X + 0.14 * h, Yb - 0.035 * h, Yb, '#1F2230');
+      } else if (o.tipo === 'arvore') {
+        ret(X - 0.12 * w, X + 0.12 * w, Yb - 0.6 * h, Yb, '#8A4B2C'); ret(X + 0.02 * w, X + 0.07 * w, Yb - 0.6 * h, Yb, '#6E3820');
+      } else {
+        ret(X - 0.5 * w, X + 0.5 * w, Yb - h, Yb, hex(o.cor, o.tipo === 'montanha' ? '#6E6A86' : '#7F93B8'));
+      }
+    }
+
     /* um objeto na tela. Grande demais vira "horizonte" (a superficie que sobe) */
     function desenharObjeto(i, st, V, t, ex) {
       const o = OBS[i], p = posObj(i, st);
@@ -646,7 +674,7 @@
       if (X + w < -W || X - w > 2 * W || Y + h < -H || Y - h > 2 * H) return { X, Y, w, h, fora: true };
       if (o.chao) {
         const Yb = Y + h / 2;
-        if (h > H * 40) return { X, Y, w, h };
+        if (h > H * 40) { paredeChao(o, X, Yb, w, h); return { X, Y, w, h }; }
         desenharChao(o, X, Yb, w, h, t, ex);
         return { X, Y, w, h };
       }
@@ -806,8 +834,10 @@
         /* nome: o do objeto atual depois que ele aparece; antes, o anterior */
         let nomeIdx = st.j, ap = 1;
         /* como a referencia: o nome do anterior fica ate o novo aparecer, troca rapida (sem buraco sem nome) */
-        if (st.final < 0 && st.j > 0 && st.k < 0.46) { nomeIdx = st.j - 1; ap = clamp((0.46 - st.k) / 0.04, 0, 1); }
-        else if (st.final < 0 && st.j > 0) ap = clamp((st.k - 0.46) / 0.05, 0, 1);
+        /* r2: troca cedo, quando a superficie do novo sobe (como a referencia: "THE SUN" com a Terra sobre o sol);
+           antes o nome do anterior ficava ate' 0,46 da cena e rotulava um quadro em que ele ja' era um ponto */
+        if (st.final < 0 && st.j > 0 && st.k < TROCA_NOME) { nomeIdx = st.j - 1; ap = clamp((TROCA_NOME - st.k) / 0.03, 0, 1); }
+        else if (st.final < 0 && st.j > 0) ap = clamp((st.k - TROCA_NOME) / 0.04, 0, 1);
         if (ap > 0) {
           c.globalAlpha = fadeTopo * ap;
           const nome = OBS[nomeIdx].nome.toUpperCase();
