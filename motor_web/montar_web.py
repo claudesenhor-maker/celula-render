@@ -98,12 +98,24 @@ EFEITO_DA_ACAO = {
     "micro": {"corte": [("whoosh", 0.03, 0.5)], "aplica": [("gole", 0.33, 0.8), ("pop", 0.5, 0.5)], "molecula": [("pop", 0.02, 0.7), ("plim", 0.3, 0.5)],
               "entra": [("whoosh", 0.08, 0.6)], "efeito": [("plim", 0.3, 0.7)], "dado": [("pop", 0.08, 0.6), ("plim", 0.3, 0.5)]},
 }
+# 01/12 (motores-fieis): o `realce` tem som por PRESET, nao por acao (a "acao" dele e' o tipo do plano).
+# "_troca": no corte para um plano NOVO (subplano = mesma imagem reenquadrada fica mudo), tempo relativo ao ini
+# em SEGUNDOS (negativo = antes do corte); os demais por tipo/camera do plano, em fracao da cena como acima.
+EFEITO_REALCE = {
+    # Just In Case 3D: whoosh curto e baixo em cada corte, nada mais (a cama musical faz o resto)
+    "zack": {"_inicio": [("whoosh", 0.0, 0.5)], "_troca": [("whoosh", -0.06, 0.42)]},
+    # Cuerpo x Dentro: sem musica; sons organicos suaves -- o "mergulho" pela pele (liquido + passagem), um
+    # gole/tecido discreto na entrada de cada plano por dentro
+    "pordentro": {"_inicio": [("tecido", 0.0, 0.35)], "_troca": [],
+                  "mergulho": [("tecido", 0.35, 0.45), ("gole", 0.62, 0.55), ("whoosh", 0.8, 0.3)],
+                  "_entra_dentro": [("gole", 0.0, 0.4)], "_sai": [("tecido", 0.0, 0.4), ("whoosh", 0.02, 0.25)]},
+}
 # O PERFIL DE EFEITOS de cada estilo (sfx.PERFIL, 22/10): o acervo gravado
 # que o canal usa. Pixel soa 8-bit; quiz, relogio; o resto, o mundo real.
 PERFIL_SFX = {"pixel": "pixel", "quiz": "quiz"}
 
 
-def camas_de_ambiente(spec):
+def camas_de_ambiente(spec, fmt=None):
     """[(ini, fim, tipo)]: o som do LUGAR de cada cena (sfx.ambiente).
 
     So' os estilos com lugar: o low-poly (pela acao e pelo cenario), a
@@ -129,6 +141,8 @@ def camas_de_ambiente(spec):
             tipo = "sala"
         elif est == "escala":
             tipo = "vento"
+        elif est == "realce":
+            tipo = (fmt or {}).get("ambiente")       # pordentro: tom de sala bem baixo; zack: a musica
         if tipo and c.get("fim") is not None:
             out.append((c["ini"], c["fim"] + 0.4, tipo))
     return out
@@ -145,17 +159,24 @@ PAUSA_NARRADO = 0.22
 MIN_TROCA_S = {"escala": 3.8, "lowpoly": 3.0}    # respiro entre cenas narradas (a voz nao emenda)
 
 
-def _formato(estilo):
-    """A regra do estilo (`config.json > motor_web.estilos.<estilo>`)."""
+def _formato(estilo, preset=None):
+    """A regra do estilo (`config.json > motor_web.estilos.<estilo>`). Estilo com `presets` (realce, 01/12):
+    o bloco `presets.<spec.preset>` sobrepoe a base, chave a chave (trilha, loudnorm, sem_trilha...)."""
     try:
         from config_gerado import MOTOR_WEB
-        return dict((MOTOR_WEB.get("estilos") or {}).get(estilo) or {})
+        f = dict((MOTOR_WEB.get("estilos") or {}).get(estilo) or {})
     except Exception as e:                           # noqa: BLE001
         print(f"[web] config_gerado sem motor_web ({e}); padroes do codigo")
         return {}
+    presets = f.pop("presets", None) or {}
+    if preset and preset in presets:
+        f.update(presets[preset] or {})
+        if f.get("sem_trilha"):
+            f.pop("trilha", None)
+    return f
 
 
-def _masterizar(mix, alvo):
+def _masterizar(mix, alvo, tp=None):
     """O filtro de audio final, em DUAS passadas (26/10).
 
     O loudnorm de uma passada so' (modo dinamico) errava o alvo para os dois
@@ -164,11 +185,14 @@ def _masterizar(mix, alvo):
     bom ("pico -0.9 dBTP > -1"). A primeira passada MEDE o mix; a segunda
     aplica o ganho linear exato, com TP -2 e um limitador a -2,5 dBFS de folga
     para o overshoot do encoder (medido: ~0,7 dB). `alvo` e' o loudnorm do
-    estilo; dele valem I e LRA. Sem medida legivel, cai no filtro antigo."""
+    estilo; dele valem I e LRA. Sem medida legivel, cai no filtro antigo.
+    `tp` (01/12, realce): o teto de pico do estilo (ex. -1 para chegar a -11 LUFS sem esmagar); o limitador
+    fica 1 dB abaixo dele (folga do AAC). Sem `tp`, o comportamento de sempre (TP -2, limitador 0,75)."""
     import re
     par = dict(re.findall(r"(\w+)=(-?[\d.]+)", alvo))
     i, lra = par.get("I", "-14"), par.get("LRA", "11")
-    base = f"loudnorm=I={i}:LRA={lra}:TP=-2"
+    base = f"loudnorm=I={i}:LRA={lra}:TP={-2 if tp is None else tp}"
+    teto = 0.75 if tp is None else round(10 ** ((float(tp) - 1.0) / 20.0), 3)
     try:
         r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", mix, "-af", base + ":print_format=json",
                             "-f", "null", "-"], capture_output=True, text=True, check=True)
@@ -178,7 +202,7 @@ def _masterizar(mix, alvo):
     except Exception as e:                           # noqa: BLE001
         print(f"[web] loudnorm 1a passada falhou ({e}); passada unica")
         medido = ""
-    return base + medido + ",aresample=48000,alimiter=limit=0.75:level=0"
+    return base + medido + f",aresample=48000,alimiter=limit={teto}:level=0"
 
 
 def _silencio(caminho, dur, sr=SFX.SR):
@@ -210,10 +234,37 @@ def _aparar_inicio(wav, marcas, folga=0.03):
         return novas, w.getnframes() / float(w.getframerate())
 
 
-def linha_do_tempo(spec, tmp, modo_tts):
+def _acelerar(wav, marcas, dur, wps_alvo, maximo=1.35):
+    """01/12 (realce): fala no ritmo da referencia (~170 palavras/min). Mede a taxa da cena (palavras pelo
+    trecho falado, da 1a a ultima marca), acelera com `atempo` (muda a velocidade, NAO o tom) pelo fator que
+    leva a taxa ao alvo, limitado a 1,0..`maximo`, e corta o silencio depois da ultima palavra. As marcas
+    acompanham. Devolve (marcas, dur, fator). Sem marcas ou com erro, nao mexe."""
+    if not marcas or not os.path.exists(wav):
+        return marcas, dur, 1.0
+    a, b = float(marcas[0]["inicio_s"]), float(marcas[-1]["fim_s"])
+    falado = max(0.3, b - a)
+    fator = max(1.0, min(float(maximo), wps_alvo / (len(marcas) / falado)))
+    fim = min(dur, b + 0.05)
+    saida = wav + ".rapido.wav"
+    filtro = f"atrim=0:{fim:.3f}" + (f",atempo={fator:.4f}" if fator > 1.005 else "")
+    with wave.open(wav) as w:
+        sr = w.getframerate()
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", wav, "-af", filtro, "-ar", str(sr), "-ac", "1", saida], check=True)
+    os.replace(saida, wav)
+    with wave.open(wav) as w:
+        nova = w.getnframes() / float(w.getframerate())
+    novas = [dict(m, inicio_s=round(float(m["inicio_s"]) / fator, 3), fim_s=round(min(float(m["fim_s"]) / fator, nova), 3))
+             for m in marcas]
+    return novas, nova, fator
+
+
+def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
     """Duracao de cada cena e, nos narrados, a voz e as palavras."""
     cenas, t, palavras, faixas, respiros = spec["cenas"], 0.0, [], [], []
     narrado = bool(spec.get("narrado"))
+    fmt = fmt or {}
+    rapido = spec.get("estilo") == "realce"
+    fatores = []
     if narrado:
         from palito_v5 import sintetizar, juntar_com_respiro
         voz_cfg = dict(spec.get("voz") or {})
@@ -230,6 +281,13 @@ def linha_do_tempo(spec, tmp, modo_tts):
                             dur = d2
                 except Exception as e:                       # noqa: BLE001 -- aparar e' bonus, nunca derruba
                     print(f"[voz] cena {i}: nao aparei o inicio ({e})")
+                if rapido:
+                    try:
+                        marcas, dur, f = _acelerar(wav, marcas, dur, float(fmt.get("wpm_alvo") or 170) / 60.0,
+                                                   float(fmt.get("atempo_max") or 1.35))
+                        fatores.append(f)
+                    except Exception as e:                   # noqa: BLE001 -- voz no ritmo original, nunca derruba
+                        print(f"[voz] cena {i}: sem atempo ({e})")
             else:
                 marcas, dur = [], float(c.get("dur_s") or 1.5)
                 _silencio(wav, dur)
@@ -238,9 +296,16 @@ def linha_do_tempo(spec, tmp, modo_tts):
             # 14/11 (dono: "temos que ter um limite minimo de tempo de troca -- no video de Jupiter as trocas foram tao
             # rapidas que nao deu para compreender"): cena curta ganha respiro ate' o minimo do estilo (silencio de verdade)
             resp = max(PAUSA_NARRADO, MIN_TROCA_S.get(spec.get("estilo"), 0) - dur)
+            if rapido:
+                # realce (01/12): a referencia emenda os planos -- respiro <= 0,08 s e sem piso de troca
+                resp = min(0.08, max(0.0, float(fmt.get("respiro_s", 0.06))))
             c["ini"], c["fim"] = round(t, 3), round(t + dur + resp, 3)
             t = c["fim"]; faixas.append(wav); respiros.append(resp)
         voz = juntar_com_respiro(faixas, respiros, os.path.join(tmp, "voz.wav"), tmp)
+        if fatores:
+            n_pal = len(palavras)
+            print(f"[voz] realce: atempo {min(fatores):.2f}..{max(fatores):.2f}; "
+                  f"{n_pal} palavras em {t:.1f} s = {60.0 * n_pal / max(t, 0.1):.0f} palavras/min")
     else:
         if spec.get("estilo") == "quiz" and cenas:
             spec["cta_s"] = CTA_QUIZ_S
@@ -338,7 +403,33 @@ def trilha_quiz(spec, tmp, semente):
         return None
 
 
+def _sons_realce(spec):
+    """Os efeitos do `realce` pelo preset (EFEITO_REALCE): corte, mergulho, entrada/saida do corpo."""
+    tab = EFEITO_REALCE.get(spec.get("preset")) or EFEITO_REALCE["zack"]
+    dentro = lambda c: str(c.get("tipo") or c.get("acao") or "") in ("macro", "corte_anatomico")
+    ev, cenas = [{"nome": n, "t": t, "ganho": g} for n, t, g in tab.get("_inicio", [])], spec["cenas"]
+    for i, c in enumerate(cenas):
+        d = c["fim"] - c["ini"]
+        if i and not c.get("subplano"):
+            for nome, dt, g in tab.get("_troca", []):
+                ev.append({"nome": nome, "t": round(max(0.0, c["ini"] + dt), 3), "ganho": g})
+            if dentro(c) and not dentro(cenas[i - 1]) and str(cenas[i - 1].get("camera")) != "mergulho":
+                for nome, fr, g in tab.get("_entra_dentro", []):
+                    ev.append({"nome": nome, "t": round(c["ini"] + fr * d, 3), "ganho": g})
+            if not dentro(c) and dentro(cenas[i - 1]):
+                for nome, fr, g in tab.get("_sai", []):
+                    ev.append({"nome": nome, "t": round(c["ini"] + fr * d, 3), "ganho": g})
+        if not c.get("subplano"):
+            for nome, fr, g in tab.get(str(c.get("camera") or ""), []):
+                ev.append({"nome": nome, "t": round(c["ini"] + fr * d, 3), "ganho": g})
+        for nome in (c.get("sfx") or []):
+            ev.append({"nome": nome, "t": c["ini"] + 0.05, "ganho": 0.6})
+    return ev
+
+
 def eventos_sonoros(spec):
+    if spec.get("estilo") == "realce":
+        return _sons_realce(spec)
     ev = []
     por_acao = EFEITO_DA_ACAO.get(spec.get("estilo"), {})
     for c in spec["cenas"]:
@@ -409,6 +500,14 @@ def eventos_sonoros(spec):
     return ev
 
 
+def _tp_do_estilo(est, fmt):
+    """Teto de pico do loudnorm do estilo, so' para quem o declara de proposito (realce); os outros seguem TP -2."""
+    if est != "realce":
+        return None
+    m = re.search(r"TP=(-?[\d.]+)", str(fmt.get("loudnorm") or ""))
+    return float(m.group(1)) if m else None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--spec", required=True)
@@ -423,12 +522,22 @@ def main():
         spec["sentido_visual"] = {"versao": "t269-v1", "ajustes": ajustes_visuais}
         print(f"[web] sentido_visual: {len(ajustes_visuais)} correção(ões)")
     est = spec.get("estilo")
-    fmt = _formato(est)
+    fmt = _formato(est, spec.get("preset"))
     spec.setdefault("w", 1080); spec.setdefault("h", 1920); spec.setdefault("fps", int(fmt.get("fps") or 30))
     spec.setdefault("narrado", bool(fmt.get("narrado")))
     tmp = tempfile.mkdtemp(prefix="web_")
-    voz = linha_do_tempo(spec, tmp, a.modo_tts)
+    voz = linha_do_tempo(spec, tmp, a.modo_tts, fmt)
     print(f"[web] {est}: {len(spec['cenas'])} cenas, {spec['dur_s']:.1f} s, {'narrado' if spec['narrado'] else 'mudo'}")
+    if est == "realce":
+        # 01/12: a imagem de cada plano (url pronta, cache, Workers AI ou vizinha reenquadrada) vira arquivo
+        # local em tmp/realce (o Chrome le file:// com --allow-file-access-from-files); DEPOIS o plano longo
+        # vira subplanos (mesma imagem, outro enquadramento): o corte a cada ~2 s sem pagar outra imagem.
+        import realce_imagens as RI
+        rel = RI.preparar(spec, os.path.join(tmp, "realce"))
+        n0 = len(spec["cenas"])
+        RI.dividir_planos(spec, float(fmt.get("plano_max_s") or 2.4))
+        spec["realce_imagens"] = {k: rel.get(k) for k in ("preset", "proprias", "modelos_recusados")}
+        print(f"[web] realce/{spec.get('preset')}: {n0} planos -> {len(spec['cenas'])} com subplanos")
     spec_render = os.path.join(tmp, "spec_render.json")
     json.dump(spec, open(spec_render, "w", encoding="utf-8"), ensure_ascii=False)
     mudo = os.path.join(tmp, "mudo.mp4")
@@ -480,13 +589,14 @@ def main():
         if arq:
             musica = dict(musica, arquivo=arq)
     mix = SFX.mixar(voz, eventos_sonoros(spec), os.path.join(tmp, "mix.wav"), musica=musica, dur_s=spec["dur_s"],
-                    camas=camas_de_ambiente(spec))
+                    camas=camas_de_ambiente(spec, fmt))
     # LOUDNORM (22/10): o motor web saia sem normalizacao nenhuma -- cada video
     # num volume. -14 LUFS e' o alvo do YouTube (ele abaixa o que passa disso).
     # 48 kHz/192k: a cama de faixa real (`trilha_biblioteca`) tem brilho acima
     # de 12 kHz que a saida a 24 kHz cortava.
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mudo, "-i", mix, "-c:v", "copy",
-                    "-af", _masterizar(mix, fmt.get("loudnorm") or "loudnorm=I=-14:LRA=11:TP=-1.5"), "-ar", "48000",
+                    "-af", _masterizar(mix, fmt.get("loudnorm") or "loudnorm=I=-14:LRA=11:TP=-1.5",
+                                       tp=_tp_do_estilo(est, fmt)), "-ar", "48000",
                     "-c:a", "aac", "-b:a", "192k", "-shortest", a.saida], check=True)
     json.dump(spec, open(os.path.splitext(a.saida)[0] + "_spec_render.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"[web] ok {a.saida} ({spec['dur_s']:.1f} s)")

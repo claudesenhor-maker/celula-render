@@ -784,6 +784,27 @@ CONFIG["motor_web"]["estilos"].setdefault("quiz", {'narrado': False, 'fps': 30, 
 # 23/10 (dono: "no 3d do planeta, trilha de fundo leve"): o TINY sai do epico (com ironia forcada) para o
 # lo-fi baixinho embaixo da narracao -- a faixa real da biblioteca `trilhas/lofi/` (piano suave).
 CONFIG["motor_web"]["estilos"]["lowpoly"]["trilha"] = {"genero": "lofi", "ganho_db": -21}
+# 01/12 (frente motores-fieis): estilo `realce` -- imagem 3D realista por plano, animada (estilos/realce.js), para
+# os canais copiados do formato Just In Case 3D (preset "zack", en) e Cuerpo x Dentro (preset "pordentro", es-419).
+# A base vale para os dois; `presets.<spec.preset>` sobrepoe (montar_web._formato funde). Voz acelerada para
+# `wpm_alvo` (atempo, sem mudar o tom), respiro curto entre planos e plano longo dividido em subplanos.
+CONFIG["motor_web"]["estilos"].setdefault("realce", {
+    'narrado': True, 'fps': 30, 'dur_min_s': 30, 'dur_max_s': 40, 'cenas_min': 12, 'cenas_max': 18,
+    'palavras_por_cena_min': 4, 'palavras_por_cena_max': 10, 'titulo_max_palavras': 9,
+    'wpm_alvo': 170, 'wps': 2.83, 'atempo_max': 1.35, 'respiro_s': 0.06, 'plano_max_s': 2.4,
+    'trilha': {'genero': 'suspense', 'registro': 'serio', 'ganho_db': -18, 'ganho_faixa_db': -18},
+    'loudnorm': 'loudnorm=I=-11:LRA=9:TP=-1',
+    'vocabulario': {'acoes': ['close', 'corte_anatomico', 'macro', 'cena'],
+                    'cameras': ['push', 'pull', 'pan_e', 'pan_d', 'mergulho']},
+    'presets': {
+        # cama musical continua (suspense/curiosidade) ~18 dB abaixo da voz, master alto como a referencia
+        'zack': {'trilha': {'genero': 'suspense', 'registro': 'serio', 'ganho_db': -18, 'ganho_faixa_db': -18},
+                 'loudnorm': 'loudnorm=I=-11:LRA=9:TP=-1', 'plano_max_s': 2.4, 'dur_min_s': 30, 'dur_max_s': 40},
+        # sem musica: so' a voz, um tom de sala bem baixo e efeitos organicos discretos; master -17
+        'pordentro': {'sem_trilha': True, 'ambiente': 'sala', 'loudnorm': 'loudnorm=I=-17:LRA=11:TP=-1',
+                      'plano_max_s': 2.8, 'dur_min_s': 29, 'dur_max_s': 34, 'cenas_min': 12, 'cenas_max': 16},
+    },
+})
 MOTOR_WEB = CONFIG.get("motor_web", {})
 ESTILO_PADRAO = "dupla"
 

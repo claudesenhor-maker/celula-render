@@ -45,6 +45,11 @@ export function prepararSpec(entrada) {
   }
  }
  if(spec.estilo==='escala' && (!Array.isArray(spec.itens)||!spec.itens.length))erros.push('escala sem itens');
+ if(spec.estilo==='realce') {
+  /* 01/12 (motores-fieis): preset decide legenda, transicao e som; plano sem visual nem imagem nao tem o que mostrar */
+  if(!['zack','pordentro'].includes(spec.preset))erros.push(`realce: preset inválido (${spec.preset}); use zack ou pordentro`);
+  spec.cenas.forEach((c,i)=>{if(!String(c.visual||'').trim()&&!c.imagem&&!c.imagem_url)erros.push(`cena ${i}: realce sem visual/imagem`);});
+ }
  if(spec.estilo==='animal' && !spec.animal?.partes?.length)erros.push('animal sem partes: fallback não é modelo apto a publicar');
  if(spec.estilo==='orbita') {spec.data_referencia ??='2000-01-01T12:00:00Z';if(!Number.isFinite(Date.parse(spec.data_referencia)))erros.push('data_referencia inválida');}
  if(spec.estilo==='enem')spec.cenas.forEach((c,i)=>{

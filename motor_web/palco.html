@@ -5,6 +5,8 @@
      antes do primeiro quadro (fonte que chega no meio troca o desenho). -->
 <html><head><meta charset="utf-8">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rye&family=Lilita+One&family=Cinzel:wght@700&family=Oswald:wght@600&family=Patrick+Hand&display=block">
+<!-- realce (30/11): legenda dos presets zack/pordentro -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=block">
 <style>html,body{margin:0;background:#000}canvas{display:block}</style>
 </head><body>
 <canvas id="tela" width="1080" height="1920"></canvas>
@@ -12,6 +14,7 @@
 <script src="node_modules/three/examples/js/environments/RoomEnvironment.js"></script>
 <script src="comum.js"></script>
 <script src="comum3d.js"></script>
+<script src="estilos/realce.js"></script>
 <script src="estilos/mangueira.js"></script>
 <script src="estilos/silhueta.js"></script>
 <script src="estilos/pixel.js"></script>
@@ -41,6 +44,7 @@ window.preparar = async function (spec) {
   const m = MOTORES[spec.estilo];
   if (!m) throw new Error('estilo desconhecido: ' + spec.estilo + ' (tem: ' + Object.keys(MOTORES).join(', ') + ')');
   MOTOR = m.criar(tela, spec, U);
+  if (MOTOR && MOTOR.pronto) await MOTOR.pronto;   /* estilos com recurso externo (realce: imagens) */
   window.SPEC_INICIO_T272 = spec;
   window.SAIDA_INICIO_T272 = document.createElement('canvas');
   SAIDA_INICIO_T272.width = tela.width; SAIDA_INICIO_T272.height = tela.height;
