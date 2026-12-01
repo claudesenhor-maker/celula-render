@@ -1,0 +1,121 @@
+{
+  "titulo": "The Flight That Landed On Water 😨",
+  "pergunta": "How did a powerless airliner reach the Hudson River?",
+  "fontes": [
+    "NTSB, Aircraft Accident Report DCA09MA026 https://www.ntsb.gov/investigations/Pages/DCA09MA026.aspx",
+    "FAA, Airbus SAS A320-214 https://www.faa.gov/lessonslearned/transportairplane/accidents/N160US"
+  ],
+  "descricao": "A documented emergency landing showed how seconds, crew coordination, and nearby rescuers shaped survival.",
+  "hashtags": [
+    "#shorts",
+    "#aviation",
+    "#survival"
+  ],
+  "cenas": [
+    {
+      "texto": "As the airliner climbed above New York,",
+      "visual": "a commercial passenger jet rises past the Manhattan skyline, viewed close beside the wing, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "cena",
+      "camera": "push"
+    },
+    {
+      "texto": "a flock of geese struck both engines,",
+      "visual": "several geese cross near the two engine intakes, no impact detail or injury, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "cena",
+      "camera": "push"
+    },
+    {
+      "texto": "and thrust almost vanished at once.",
+      "visual": "close view of a jet engine fan slowing, with the aircraft wing visible outside, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "Captain Chesley Sullenberger held the controls,",
+      "visual": "the man as a pilot grips an airplane yoke, focused eyes reflected in cockpit glass",
+      "personagem": true,
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "while first officer Jeffrey Skiles worked beside him.",
+      "visual": "a second pilot in a white shirt scans cockpit instruments, hands moving over controls, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "They assessed a return, but the runway",
+      "visual": "cockpit view toward distant airport runways beyond the windshield, aircraft descending, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "cena",
+      "camera": "push"
+    },
+    {
+      "texto": "was now beyond the aircraft’s gliding reach.",
+      "visual": "aircraft glides low above city blocks with the runway distant behind it, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "cena",
+      "camera": "push"
+    },
+    {
+      "texto": "So Sullenberger chose the Hudson River,",
+      "visual": "the man pilot looks toward a broad river ahead through the cockpit windshield, framed tightly with the key anatomical detail clearly visible",
+      "personagem": true,
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "guiding the powerless plane toward its surface.",
+      "visual": "passenger jet descends smoothly toward the Hudson, viewed from a nearby riverside angle, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "cena",
+      "camera": "push"
+    },
+    {
+      "texto": "The fuselage hit hard, then stayed afloat;",
+      "visual": "airliner floating on river water with intact cabin windows and ripples around the hull, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "cena",
+      "camera": "push"
+    },
+    {
+      "texto": "crew opened exits as passengers moved quickly.",
+      "visual": "passengers in life vests move calmly toward an open aircraft exit, no panic or injury",
+      "personagem": false,
+      "acao": "cena",
+      "camera": "push"
+    },
+    {
+      "texto": "Nearby ferries reached them within minutes,",
+      "visual": "rescue ferries approach the floating airliner as people wait on wings and rafts, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "cena",
+      "camera": "push"
+    },
+    {
+      "texto": "and all 155 aboard survived the ditching.",
+      "visual": "rescuers help passengers aboard a ferry, winter river setting, faces relieved, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "cena",
+      "camera": "push"
+    },
+    {
+      "texto": "The swift response turned a powerless climb",
+      "visual": "close view of a ferry crew member extending a hand toward a passenger, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "into a landing from which everyone emerged.",
+      "visual": "wide but intimate view of survivors wrapped in blankets aboard a ferry, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "cena",
+      "camera": "push"
+    }
+  ]
+}

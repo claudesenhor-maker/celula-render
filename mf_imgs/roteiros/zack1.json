@@ -1,0 +1,113 @@
+{
+  "titulo": "What Happens If You Hold In A Sneeze 😬",
+  "pergunta": "What happens when you try to hold in a sneeze?",
+  "fontes": [
+    "Cleveland Clinic, “Can You Hold In a Sneeze?” https://health.clevelandclinic.org/holding-in-a-sneeze"
+  ],
+  "descricao": "A sneeze is a pressure-driven reflex, and clamping it shut can redirect that force into delicate passages.",
+  "hashtags": [
+    "#shorts",
+    "#humanbody",
+    "#science"
+  ],
+  "cenas": [
+    {
+      "texto": "When a sneeze builds behind your nose,",
+      "visual": "the man presses his lips together, nostrils tightening as his eyes begin to squint, framed tightly with the key anatomical detail clearly visible",
+      "personagem": true,
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "your chest draws in a sudden breath,",
+      "visual": "the man inhales sharply, shoulders lifting and one hand hovering near his nose, framed tightly with the key anatomical detail clearly visible",
+      "personagem": true,
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "while nerves signal your brainstem,",
+      "visual": "close view of delicate nasal nerves branching toward a small brainstem cross-section, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "corte_anatomico",
+      "camera": "push"
+    },
+    {
+      "texto": "and your breathing muscles brace,",
+      "visual": "the man’s rib cage and diaphragm poised for a forceful exhale beneath a translucent torso",
+      "personagem": true,
+      "acao": "corte_anatomico",
+      "camera": "push"
+    },
+    {
+      "texto": "building pressure behind the closed airway.",
+      "visual": "air pressure represented by subtle expanding airflow inside the nose and throat, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "macro",
+      "camera": "push"
+    },
+    {
+      "texto": "But pinching your nose and mouth",
+      "visual": "the man pinches both nostrils while keeping his lips firmly closed, framed tightly with the key anatomical detail clearly visible",
+      "personagem": true,
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "blocks the sneeze from escaping normally,",
+      "visual": "tight anatomical view of airflow meeting closed nasal and oral passages, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "corte_anatomico",
+      "camera": "push"
+    },
+    {
+      "texto": "so that pressure has nowhere easy to go.",
+      "visual": "compressed air pocket in the upper airway, tissue intact and gently stretched, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "macro",
+      "camera": "push"
+    },
+    {
+      "texto": "It may force air toward your ears,",
+      "visual": "side cutaway of the man’s throat connected to the middle ear by the Eustachian tube",
+      "personagem": true,
+      "acao": "corte_anatomico",
+      "camera": "push"
+    },
+    {
+      "texto": "or irritate delicate throat and sinus tissues.",
+      "visual": "macro view of intact moist throat lining with airflow pressing against the surface, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "macro",
+      "camera": "push"
+    },
+    {
+      "texto": "Rarely, forceful suppression can cause injury,",
+      "visual": "the man lowers his hand, looking concerned, with a subtle highlight at his throat, framed tightly with the key anatomical detail clearly visible",
+      "personagem": true,
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "though serious damage is unusual, not inevitable.",
+      "visual": "calm medical cutaway of intact nasal passages and ear structures after pressure subsides, framed tightly with the key anatomical detail clearly visible",
+      "personagem": false,
+      "acao": "corte_anatomico",
+      "camera": "push"
+    },
+    {
+      "texto": "So let the sneeze out into tissue,",
+      "visual": "the man sneezes into a folded tissue, eyes closed and posture relaxed, framed tightly with the key anatomical detail clearly visible",
+      "personagem": true,
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "then wash your hands, and don’t clamp it.",
+      "visual": "the man washes hands at a sink after placing the tissue into a bin, framed tightly with the key anatomical detail clearly visible",
+      "personagem": true,
+      "acao": "cena",
+      "camera": "push"
+    }
+  ]
+}

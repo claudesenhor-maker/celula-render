@@ -1,0 +1,97 @@
+{
+  "titulo": "¿Qué pasa si te muerdes la lengua? 😳",
+  "pergunta": "Qué ocurre dentro de la lengua al morderla por accidente.",
+  "fontes": [
+    "MedlinePlus, Mouth sores https://medlineplus.gov/ency/article/003059.htm",
+    "MedlinePlus, Canker sore https://medlineplus.gov/ency/article/000998.htm"
+  ],
+  "descricao": "Una mordida activa señales de dolor y una reparación rápida en la boca.",
+  "#": "",
+  "hashtags": [
+    "#cuerpohumano",
+    "#curiosidades",
+    "#3d",
+    "#ciencia",
+    "#lengua"
+  ],
+  "cenas": [
+    {
+      "texto": "¿Qué pasa si te muerdes la lengua?",
+      "visual": "close-up of lips and teeth closing as the side of a pink tongue is caught gently between molars",
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "Los dientes comprimen ese tejido húmedo,",
+      "visual": "extreme close-up of molars pressing the tongue surface, showing a shallow indentation without injury detail",
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "y sus nervios detectan la presión enseguida.",
+      "visual": "close-up of the tongue from inside the open mouth, a tiny shallow bite impression on its side, teeth nearby",
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "La señal viaja rápidamente hasta tu cerebro,",
+      "visual": "camera entering past the lips toward the tongue surface, saliva glistening over the pink tissue",
+      "acao": "close",
+      "camera": "mergulho"
+    },
+    {
+      "texto": "por eso aparece dolor y quizá hinchazón.",
+      "visual": "cross-section of tongue tissue with fine sensory nerves responding beneath the surface, a small signal beginning",
+      "acao": "macro",
+      "camera": "push"
+    },
+    {
+      "texto": "Pero aquí viene lo curioso: la boca",
+      "visual": "macro view of glossy saliva coating the tongue surface around the affected spot, framed tightly with the key anatomical detail clearly visible",
+      "acao": "macro",
+      "camera": "push"
+    },
+    {
+      "texto": "mantiene la zona húmeda mientras empieza",
+      "visual": "saliva droplets spread over intact tongue cells beside the shallow irritated area, framed tightly with the key anatomical detail clearly visible",
+      "acao": "macro",
+      "camera": "pan_d"
+    },
+    {
+      "texto": "la reparación de las células superficiales.",
+      "visual": "close cellular view of neighboring epithelial cells covering a minor surface disruption, framed tightly with the key anatomical detail clearly visible",
+      "acao": "macro",
+      "camera": "push"
+    },
+    {
+      "texto": "La lengua también se mueve constantemente,",
+      "visual": "tongue muscle fibers contracting beneath its smooth outer lining in cross-section, framed tightly with the key anatomical detail clearly visible",
+      "acao": "corte_anatomico",
+      "camera": "push"
+    },
+    {
+      "texto": "así que cada roce puede recordarte la mordida.",
+      "visual": "close-up of a tongue brushing lightly against the inner cheek, no open wound visible, framed tightly with the key anatomical detail clearly visible",
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "Enjuágate suavemente con agua y evita",
+      "visual": "a glass of clean water beside a relaxed mouth in close view, tongue resting naturally",
+      "acao": "cena",
+      "camera": "push"
+    },
+    {
+      "texto": "seguir irritándola; busca ayuda si es profunda",
+      "visual": "close-up of a person gently examining the tongue in a mirror, small superficial mark only",
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "Así que, si alguien pregunta:",
+      "visual": "tongue resting safely behind the teeth, calm mouth in close-up matching opening composition, framed tightly with the key anatomical detail clearly visible",
+      "acao": "close",
+      "camera": "pull"
+    }
+  ]
+}

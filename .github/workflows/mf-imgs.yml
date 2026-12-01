@@ -1,0 +1,29 @@
+name: mf-imgs
+# Branch descartavel (motores-fieis 01/12): gera imagens das amostras do estilo realce no Space publico
+# FLUX.1-schnell. Cada job = runner novo = IP novo = cota ZeroGPU anonima nova.
+on:
+  push:
+    branches: ['teste/mf-imgs']
+  workflow_dispatch:
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet gradio_client pillow
+      - run: curl -s https://api.ipify.org; echo
+      - run: python mf_imgs/gerar_fatia.py ${{ matrix.k }} 10 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: imgs-${{ matrix.k }}
+          path: saida/
+          if-no-files-found: warn
+          retention-days: 3

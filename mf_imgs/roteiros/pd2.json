@@ -1,0 +1,95 @@
+{
+  "titulo": "¿Por qué te da hipo de repente? 😳",
+  "pergunta": "Qué ocurre en el cuerpo cuando aparece el hipo.",
+  "fontes": [
+    "MedlinePlus en español, Hipo https://medlineplus.gov/spanish/hiccups.html"
+  ],
+  "descricao": "El hipo combina un espasmo del diafragma con el cierre rápido de las cuerdas vocales.",
+  "hashtags": [
+    "#cuerpohumano",
+    "#curiosidades",
+    "#3d",
+    "#ciencia",
+    "#hipo"
+  ],
+  "cenas": [
+    {
+      "texto": "¿Por qué te da hipo de repente?",
+      "visual": "close-up of a person’s lower face pausing mid-breath, lips just beginning to form a hiccup",
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "A veces, comer rápido distiende el estómago,",
+      "visual": "close-up of a relaxed lower chest after a meal, the person takes a quick breath before a hiccup",
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "y algo irrita los nervios del diafragma.",
+      "visual": "camera travels inward from the throat toward the diaphragm, following the breathing passage into the chest",
+      "acao": "close",
+      "camera": "mergulho"
+    },
+    {
+      "texto": "Ese músculo se contrae sin que lo decidas,",
+      "visual": "macro view of delicate nerve branches reaching the diaphragm under the lungs, carrying a subtle signal",
+      "acao": "macro",
+      "camera": "push"
+    },
+    {
+      "texto": "haciendo entrar aire de golpe.",
+      "visual": "airflow moves suddenly downward through the windpipe toward expanding lungs, framed tightly with the key anatomical detail clearly visible",
+      "acao": "macro",
+      "camera": "pan_d"
+    },
+    {
+      "texto": "Pero aquí viene lo curioso: casi enseguida,",
+      "visual": "close anatomical view of the upper airway as airflow rises toward the throat, framed tightly with the key anatomical detail clearly visible",
+      "acao": "corte_anatomico",
+      "camera": "push"
+    },
+    {
+      "texto": "tus cuerdas vocales se cierran brevemente,",
+      "visual": "macro view of vocal folds drawing together inside the larynx, clean medical anatomy, framed tightly with the key anatomical detail clearly visible",
+      "acao": "macro",
+      "camera": "push"
+    },
+    {
+      "texto": "y ese cierre produce el sonido “hip”.",
+      "visual": "close-up of the larynx with vocal folds meeting as a small vibration ripple appears, framed tightly with the key anatomical detail clearly visible",
+      "acao": "macro",
+      "camera": "push"
+    },
+    {
+      "texto": "El ciclo puede repetirse varias veces,",
+      "visual": "diaphragm and vocal folds shown in one simple anatomical cutaway during a second hiccup, framed tightly with the key anatomical detail clearly visible",
+      "acao": "corte_anatomico",
+      "camera": "push"
+    },
+    {
+      "texto": "aunque normalmente desaparece por sí solo.",
+      "visual": "person’s chest settling into calm breathing, close view of relaxed collarbone and throat, framed tightly with the key anatomical detail clearly visible",
+      "acao": "close",
+      "camera": "pull"
+    },
+    {
+      "texto": "Come despacio y toma sorbitos de agua;",
+      "visual": "small glass of water near relaxed lips, a careful sip in close-up, framed tightly with the key anatomical detail clearly visible",
+      "acao": "cena",
+      "camera": "push"
+    },
+    {
+      "texto": "no hay un truco seguro que siempre funcione.",
+      "visual": "person pauses calmly between sips, mouth and glass framed close against a plain background, framed tightly with the key anatomical detail clearly visible",
+      "acao": "close",
+      "camera": "push"
+    },
+    {
+      "texto": "Y si alguien pregunta:",
+      "visual": "close-up of a calm conversation with a clinician’s gloved hand gesturing beside the person, framed tightly with the key anatomical detail clearly visible",
+      "acao": "close",
+      "camera": "push"
+    }
+  ]
+}
