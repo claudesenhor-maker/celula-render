@@ -191,6 +191,11 @@ def _masterizar(mix, alvo, tp=None):
     import re
     par = dict(re.findall(r"(\w+)=(-?[\d.]+)", alvo))
     i, lra = par.get("I", "-14"), par.get("LRA", "11")
+    if tp is not None:
+        try:
+            return _masterizar_limitado(mix, float(i), float(tp))
+        except Exception as e:                       # noqa: BLE001 -- cai no loudnorm de sempre
+            print(f"[web] master limitado falhou ({e}); loudnorm")
     base = f"loudnorm=I={i}:LRA={lra}:TP={-2 if tp is None else tp}"
     teto = 0.75 if tp is None else round(10 ** ((float(tp) - 1.0) / 20.0), 3)
     try:
@@ -203,6 +208,31 @@ def _masterizar(mix, alvo, tp=None):
         print(f"[web] loudnorm 1a passada falhou ({e}); passada unica")
         medido = ""
     return base + medido + f",aresample=48000,alimiter=limit={teto}:level=0"
+
+
+def _medir_i(mix, filtro):
+    """LUFS integrado do `mix` depois do `filtro` (ffmpeg loudnorm so' medindo)."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", mix, "-af", filtro + ",loudnorm=print_format=json",
+                        "-f", "null", "-"], capture_output=True, text=True, check=True)
+    m = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
+    return float(m["input_i"])
+
+
+def _masterizar_limitado(mix, alvo_i, tp, voltas=5):
+    """01/12 r2 (realce): ganho + limitador, sem loudnorm na saida. Com a voz rapida e a cama musical, o
+    loudnorm linear nao chega a -11 LUFS sem passar do teto de pico e cai no modo dinamico, que errava por
+    4-5 LU (zack1 r1: -15,6). Aqui: ganho -> limitador com o teto 1 dB abaixo de `tp` (folga do AAC); mede
+    o resultado e corrige o ganho (o limitador come parte dele) ate' ficar a 0,3 LU do alvo."""
+    teto = round(10 ** ((float(tp) - 1.0) / 20.0), 4)
+    g, filtro = 0.0, ""
+    for _ in range(voltas):
+        filtro = f"volume={g:.2f}dB,aresample=48000,alimiter=limit={teto}:attack=3:release=60:level=0"
+        erro = alvo_i - _medir_i(mix, filtro)
+        if abs(erro) <= 0.3:
+            break
+        g += erro * (1.15 if erro > 0 else 1.0)
+    print(f"[web] master limitado: ganho {g:+.1f} dB, teto {teto} (alvo {alvo_i} LUFS)")
+    return filtro
 
 
 def _silencio(caminho, dur, sr=SFX.SR):
@@ -234,19 +264,22 @@ def _aparar_inicio(wav, marcas, folga=0.03):
         return novas, w.getnframes() / float(w.getframerate())
 
 
-def _acelerar(wav, marcas, dur, wps_alvo, maximo=1.35):
+def _acelerar(wav, marcas, dur, wps_alvo, maximo=1.35, fator=None):
     """01/12 (realce): fala no ritmo da referencia (~170 palavras/min). Mede a taxa da cena (palavras pelo
     trecho falado, da 1a a ultima marca), acelera com `atempo` (muda a velocidade, NAO o tom) pelo fator que
     leva a taxa ao alvo, limitado a 1,0..`maximo`, e corta o silencio depois da ultima palavra. As marcas
-    acompanham. Devolve (marcas, dur, fator). Sem marcas ou com erro, nao mexe."""
+    acompanham. Devolve (marcas, dur, fator). Sem marcas ou com erro, nao mexe.
+    `fator` dado (fator_global, 01/12 r2): usa esse, igual para o video todo -- por cena, a cena que ja' vinha
+    rapida ficava rapida e o video passava do alvo (zack1: 194 palavras/min)."""
     if not marcas or not os.path.exists(wav):
         return marcas, dur, 1.0
     a, b = float(marcas[0]["inicio_s"]), float(marcas[-1]["fim_s"])
     falado = max(0.3, b - a)
-    fator = max(1.0, min(float(maximo), wps_alvo / (len(marcas) / falado)))
+    if fator is None:
+        fator = max(1.0, min(float(maximo), wps_alvo / (len(marcas) / falado)))
     fim = min(dur, b + 0.05)
     saida = wav + ".rapido.wav"
-    filtro = f"atrim=0:{fim:.3f}" + (f",atempo={fator:.4f}" if fator > 1.005 else "")
+    filtro = f"atrim=0:{fim:.3f}" + (f",atempo={fator:.4f}" if abs(fator - 1.0) > 0.005 else "")
     with wave.open(wav) as w:
         sr = w.getframerate()
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", wav, "-af", filtro, "-ar", str(sr), "-ac", "1", saida], check=True)
@@ -256,6 +289,20 @@ def _acelerar(wav, marcas, dur, wps_alvo, maximo=1.35):
     novas = [dict(m, inicio_s=round(float(m["inicio_s"]) / fator, 3), fim_s=round(min(float(m["fim_s"]) / fator, nova), 3))
              for m in marcas]
     return novas, nova, fator
+
+
+def fator_global(trechos, respiro, wps_alvo, minimo=0.92, maximo=1.35):
+    """01/12 r2 (realce): UM fator de atempo para o video inteiro. `trechos` = [(n_palavras, fala_s)] por cena,
+    fala_s = da 0 (inicio ja' aparado) ao fim da ultima palavra + 0,05. Escolhe f tal que
+    palavras / (soma(fala_s)/f + respiros) = alvo; limitado a minimo..maximo (abaixo de 1 = desacelera de leve)."""
+    n = sum(k for k, _ in trechos)
+    fala = sum(d for _, d in trechos)
+    if not n or fala <= 0:
+        return 1.0
+    livre = n / float(wps_alvo) - respiro * len(trechos)
+    if livre <= 0.5:
+        return float(maximo)
+    return round(max(float(minimo), min(float(maximo), fala / livre)), 4)
 
 
 def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
@@ -268,6 +315,7 @@ def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
     if narrado:
         from palito_v5 import sintetizar, juntar_com_respiro
         voz_cfg = dict(spec.get("voz") or {})
+        sintese = []
         for i, c in enumerate(cenas):
             texto = str(c.get("texto") or "").strip()
             wav = os.path.join(tmp, f"n{i}.wav")
@@ -281,16 +329,25 @@ def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
                             dur = d2
                 except Exception as e:                       # noqa: BLE001 -- aparar e' bonus, nunca derruba
                     print(f"[voz] cena {i}: nao aparei o inicio ({e})")
-                if rapido:
-                    try:
-                        marcas, dur, f = _acelerar(wav, marcas, dur, float(fmt.get("wpm_alvo") or 170) / 60.0,
-                                                   float(fmt.get("atempo_max") or 1.35))
-                        fatores.append(f)
-                    except Exception as e:                   # noqa: BLE001 -- voz no ritmo original, nunca derruba
-                        print(f"[voz] cena {i}: sem atempo ({e})")
             else:
                 marcas, dur = [], float(c.get("dur_s") or 1.5)
                 _silencio(wav, dur)
+            sintese.append((wav, marcas, dur, bool(texto)))
+        f_video = None
+        wps = float(fmt.get("wpm_alvo") or 170) / 60.0
+        if rapido:
+            resp0 = min(0.08, max(0.0, float(fmt.get("respiro_s", 0.06))))
+            trechos = [(len(m), min(d, float(m[-1]["fim_s"]) + 0.05)) for _, m, d, tem in sintese if tem and m]
+            f_video = fator_global(trechos, resp0, wps, float(fmt.get("atempo_min") or 0.92),
+                                   float(fmt.get("atempo_max") or 1.35))
+        for i, c in enumerate(cenas):
+            wav, marcas, dur, tem = sintese[i]
+            if rapido and tem:
+                try:
+                    marcas, dur, f = _acelerar(wav, marcas, dur, wps, float(fmt.get("atempo_max") or 1.35), fator=f_video)
+                    fatores.append(f)
+                except Exception as e:                   # noqa: BLE001 -- voz no ritmo original, nunca derruba
+                    print(f"[voz] cena {i}: sem atempo ({e})")
             for m in marcas or []:
                 palavras.append({"palavra": m.get("palavra", ""), "ini": round(t + float(m["inicio_s"]), 3), "fim": round(t + float(m["fim_s"]), 3)})
             # 14/11 (dono: "temos que ter um limite minimo de tempo de troca -- no video de Jupiter as trocas foram tao

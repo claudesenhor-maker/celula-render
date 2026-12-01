@@ -801,7 +801,9 @@ CONFIG["motor_web"]["estilos"].setdefault("realce", {
         'zack': {'trilha': {'genero': 'suspense', 'registro': 'serio', 'ganho_db': -18, 'ganho_faixa_db': -18},
                  'loudnorm': 'loudnorm=I=-11:LRA=9:TP=-1', 'plano_max_s': 2.4, 'dur_min_s': 30, 'dur_max_s': 40},
         # sem musica: so' a voz, um tom de sala bem baixo e efeitos organicos discretos; master -17
-        'pordentro': {'sem_trilha': True, 'ambiente': 'sala', 'loudnorm': 'loudnorm=I=-17:LRA=11:TP=-1',
+        # wpm_alvo 166 (r2): a referencia fala 172 com 91 palavras = 31,6 s; o roteiro sai com 85-90 palavras,
+        # entao um pouco mais lento segura a duracao perto dos 31 s sem perder o ritmo
+        'pordentro': {'sem_trilha': True, 'ambiente': 'sala', 'loudnorm': 'loudnorm=I=-17:LRA=11:TP=-1', 'wpm_alvo': 166,
                       'plano_max_s': 2.8, 'dur_min_s': 29, 'dur_max_s': 34, 'cenas_min': 12, 'cenas_max': 16},
     },
 })

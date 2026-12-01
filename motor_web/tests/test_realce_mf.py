@@ -126,6 +126,34 @@ class RealceTest(unittest.TestCase):
         self.assertEqual(MW.camas_de_ambiente({"estilo": "realce", "cenas": cenas}, MW._formato("realce", "pordentro"))[0][2], "sala")
         self.assertEqual(MW.camas_de_ambiente({"estilo": "realce", "cenas": cenas}, MW._formato("realce", "zack")), [])
 
+    def test_fator_global_leva_o_video_ao_alvo(self):
+        trechos = [(8, 3.2), (6, 2.8), (10, 4.0)]                       # 24 palavras em 10 s de fala (144/min)
+        f = MW.fator_global(trechos, 0.06, 170 / 60.0)
+        total = sum(d for _, d in trechos) / f + 0.06 * 3
+        self.assertAlmostEqual(24 / total * 60, 170, delta=1)
+        self.assertEqual(MW.fator_global([(20, 4.0)], 0.06, 170 / 60.0), 0.92)   # ja' rapida: desacelera no maximo 8%
+        self.assertEqual(MW.fator_global([(4, 9.0)], 0.06, 170 / 60.0), 1.35)    # lenta: teto
+
+    def test_tarja_preta_sai_da_imagem(self):
+        from PIL import Image, ImageDraw
+        im = Image.new("RGB", (768, 1344), (60, 200, 210))
+        d = ImageDraw.Draw(im); d.rectangle((0, 0, 767, 120), fill=(0, 0, 0)); d.rectangle((0, 1224, 767, 1343), fill=(0, 0, 0))
+        self.assertEqual(RI._sem_tarja(im).size, (768, 1103))
+        escura = Image.new("RGB", (768, 1344), (5, 5, 5)); ImageDraw.Draw(escura).ellipse((300, 600, 400, 700), fill=(200, 50, 50))
+        self.assertEqual(RI._sem_tarja(escura).size, (768, 1344))            # imagem escura de verdade fica inteira
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg ausente")
+    def test_master_limitado_chega_a_11_lufs(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            mix, out = os.path.join(tmp, "mix.wav"), os.path.join(tmp, "o.wav")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=220:d=8,volume=0.05,apulsator=hz=3",
+                            "-ar", "48000", mix], check=True)
+            filtro = MW._masterizar(mix, "loudnorm=I=-11:LRA=9:TP=-1", tp=-1.0)
+            self.assertIn("alimiter", filtro); self.assertNotIn("loudnorm", filtro)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", mix, "-af", filtro, out], check=True)
+            self.assertAlmostEqual(MW._medir_i(out, "anull"), -11, delta=0.6)
+
 
 if __name__ == "__main__":
     unittest.main()

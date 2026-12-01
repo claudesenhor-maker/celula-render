@@ -205,10 +205,26 @@ def _baixar(url, timeout=60):
 
 
 # ----------------------------------------------------------------------------- imagem
+def _sem_tarja(im, limiar=18, minimo=0.6):
+    """01/12 r2: tira a tarja preta (letterbox/pillarbox) que o modelo as vezes desenha na imagem (pd1 plano08:
+    faixas pretas em cima e embaixo, que o recorte 9:16 mantinha na tela). Corta so' linhas/colunas de BORDA
+    inteiras quase pretas, e so' se sobrar >= `minimo` de cada lado (imagem escura de verdade fica inteira)."""
+    w, h = im.size
+    caixa = im.convert("L").point(lambda v: 255 if v > limiar else 0).getbbox()
+    if not caixa:
+        return im
+    x0, y0, x1, y1 = caixa
+    if (x1 - x0) < minimo * w or (y1 - y0) < minimo * h or (x1 - x0, y1 - y0) == (w, h):
+        return im
+    if max(x0, w - x1, y0, h - y1) < 0.02 * max(w, h):
+        return im
+    return im.crop(caixa)
+
+
 def _para_quadro(dados, destino):
     """Qualquer imagem -> JPEG 9:16 (recorte central que cobre) ate' 1080x1920."""
     from PIL import Image
-    im = Image.open(io.BytesIO(dados)).convert("RGB")
+    im = _sem_tarja(Image.open(io.BytesIO(dados)).convert("RGB"))
     w, h = im.size
     alvo = SAIDA_W / SAIDA_H
     if w / h > alvo:
