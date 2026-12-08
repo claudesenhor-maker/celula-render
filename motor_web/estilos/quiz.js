@@ -1,43 +1,38 @@
-// QUIZ -- "ache o diferente" (22/10; v2 23/10; v3 13/11 -- REDESENHO T503, ordem do dono:
-// "pegue o nosso melhor canal (ODD ONE OUT) e redesenhe completamente o motor").
-// Uma grade de itens iguais com UM diferente; cronometro; no fim do tempo o
-// diferente e' revelado. Cada cena e' um nivel, cada vez mais dificil.
+// QUIZ -- "ache o diferente" (ODD ONE OUT, @oddoneout_m).
+// Historico: v1 22/10, v2 23/10, v3 13-14/11 (T503), v4 08/12/2026 (frente odd-mini).
 //
-// cena: { texto (rotulo: "LEVEL 1", "ONLY 1% SEE IT"), tipo, base, diferente,
-//         colunas: 4..12, linhas: 5..16, dur_s, cor?, dificuldade: 1..5,
-//         legenda? (frase do alto durante o nivel) }
-//   tipo "letras"  base/diferente = 1 a 3 caracteres parecidos (O/Q, 8/B, rn/m)
-//   tipo "formas"  base = uma de FORMAS; diferente = girado|espelhado|maior|menor|sem_pedaco|cor
-//   tipo "icones"  base = um de ICONES;  diferente = idem (relogio: "hora" muda o ponteiro)
-//   tipo "cores"   base = forma ou icone; o diferente e' um tom mais claro/escuro
-// spec.legendas? = [abertura, nivel 2, ..., final]  (opcional; sem ela o motor usa as frases
-//   entre aspas simples da `metadados.premissa` -- o roteiro ja' as escreve -- ou frases padrao do idioma)
+// POR QUE A v4 (diag/DIAG_ODD.md e fichas/ESCOLHA_ODD.md da frente odd-mini, 08/12):
+// o canal parou de ser distribuido em 04/12 -- 4 videos/dia com o MESMO molde (mesmas cores, frases, tempos,
+// selo "ONLY 1%" e cartao final); video de 42,6 s com rodadas de 7-10 s paradas; grade de ate' 16x11 com icones
+// de ~40 px ocupando metade da tela. A referencia escolhida (SiS GAMING, 2,7 M views medianas) faz ~12 s:
+// 3 grades GRANDES de emojis, ~3 s de procura, circulo vermelho desenhado na resposta e corte seco com troca de fundo.
 //
-// O QUE A v3 MUDOU (folhas antes/depois em /var/lib/videos-auto/motores-plano/quiz/v3/):
-//  E1 (ERRO) "sem_pedaco" e os furos dos icones (chave, peixe, casa, olho, gato) usavam
-//     destination-out: o furo atravessava o cartao e mostrava o FUNDO colorido -- o diferente
-//     ficava amarelo no meio da grade e o nivel nao tinha desafio. Agora o furo e' pintado
-//     com a cor do cartao (opaco).
-//  E2 (ERRO) as frases que o roteiro promete na premissa ("If you blink...", "But now, look
-//     closer", "How many did you catch?") nunca apareciam: o motor nao tinha onde escreve-las.
-//     Agora ha' uma LEGENDA no alto (faixa livre depois do cartaz do titulo).
-//  E3 (ERRO) "FOUND IT?" encavalava no rotulo ("MYTHIC FOUND IT?"); virou legenda.
-//  E4 (ERRO) a resposta era um circulo fino de ~40 px numa grade 12x16 -- invisivel no
-//     celular. Agora: holofote (o resto do cartao escurece), anel que pulsa e o diferente
-//     AMPLIADO 2,2x no lugar -- a recompensa do video e' ver o que nao se achou.
-//  R1 retencao: placar de progresso "2/4" + barrinhas dos niveis (quem chegou ao 3 fica para o 4),
-//     cronometro com anel que esvazia e treme nos 2 ultimos segundos, entrada de nivel com mola.
-//  R2 fim: o ultimo nivel termina pedindo o placar nos comentarios ("How many did you get? _/4").
-//  D1 detalhe: fundo com listras e vinheta, cartao com sombra, itens com sombra curta.
-// O som (montar_web.py: um tique por segundo a partir de ini+0,35 e "plim" em fim-1,3) e o
-// contrato do spec NAO mudaram: REVELA continua 1,3 s.
+// MOLDE A "rodadas" (padrao): N cenas = N rodadas (o n8n manda 3). Grade R1 3x4, R2 4x5, R3 4x6 (R4+ 5x7), celula
+// >= 170 px, cartao em x 5-95% e y 13-86%. Quadro 0 ja' mostra a R1 e o titulo-tarefa. Barra fina de tempo sob o
+// titulo. Revelacao (spec.revela_s, 0,8 s): os outros escurecem 40% e um circulo vermelho "a mao" se desenha em
+// 0,35 s (+ rotulo "ROW r . COL c" opcional). Corte SECO para a rodada seguinte, com outro tema. Sem selo, sem
+// CTA, sem cartao final, sem zoom, sem lampejo. A ultima rodada segura spec.fim_s (0,6 s) com o circulo.
+// MOLDE B "board" (spec.molde = "board"): 1 cena de ~7 s, cabecalho "FIND -> a b c <-", 3 faixas de 3x10 com um
+// alvo por faixa, anel 6..1 no canto; no fim (spec.revela_s, 1,0 s) os 3 alvos sao circulados juntos
+// (spec.revelar_final=false desliga: puro loop).
+// VARIACAO por semente (fila_id): 16 temas (fundo + padrao + cor do titulo), 1 por rodada sem repetir, 8 padroes
+// de fundo, 3 fontes, 3 layouts de cartao (branco/escuro/sem cartao), titulo, rotulos, mecanica por rodada, emoji.
+//
+// SPEC (o que o motor le)
+//   spec: { w, h, semente|fila_id, idioma, molde?: "rodadas"|"board", revela_s?, fim_s?, revelar_final?,
+//           visual?: { tema0, padrao, fonte, layout, timer, rotulos, linha_col, titulo }, emoji?: false }
+//   cena (molde A): { ini, fim, mecanica?: cor|espelhado|expressao|primo|sem_pedaco|numero|letra,
+//           base?, diferente?, grade?: [col, lin], titulo?, rotulo? }
+//   cena (molde B): { ini, fim, variante?: primo|espelhado|cor }
+//   Spec antigo (tipo/base/diferente/colunas/linhas/texto/cta_s) continua valendo: colunas/linhas e texto sao
+//   ignorados, tipo "letras" com base/diferente vira mecanica "letra", o resto e' sorteado; cta_s vira respiro final.
+//   Sem a fonte Noto Color Emoji (offline, teste em node) tudo cai em desenho vetorial/letras/numeros.
 (function () {
   'use strict';
   const TAU = Math.PI * 2;
-  // cor do cartao em uso: os "furos" dos desenhos sao pintados com ela (E1)
-  let PAPEL = '#FFFFFF';
-  const furo = (c, pintar) => { c.save(); c.shadowColor = 'transparent'; c.fillStyle = PAPEL; c.strokeStyle = PAPEL; pintar(); c.restore(); };
-  // desenhos num quadrado -1..1, com a cor atual
+  // furos dos desenhos: so' dentro do sprite do item (camada propria) -- nunca na tela principal
+  const furo = (c, pintar) => { c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.strokeStyle = '#000'; pintar(); c.restore(); };
+  // desenhos vetoriais (fallback sem fonte de emoji) num quadrado -1..1, com a cor atual
   const FORMAS = {
     circulo: (c) => { c.beginPath(); c.arc(0, 0, 0.85, 0, TAU); c.fill(); },
     quadrado: (c) => { c.fillRect(-0.78, -0.78, 1.56, 1.56); },
@@ -45,402 +40,591 @@
     estrela: (c) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 0.4 : 0.92; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); },
     coracao: (c) => { c.beginPath(); c.moveTo(0, 0.85); c.bezierCurveTo(-1.2, 0, -0.75, -1, 0, -0.4); c.bezierCurveTo(0.75, -1, 1.2, 0, 0, 0.85); c.fill(); },
     hexagono: (c) => { c.beginPath(); for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6; c.lineTo(Math.cos(a) * 0.88, Math.sin(a) * 0.88); } c.closePath(); c.fill(); },
-    lua: (c) => { c.beginPath(); c.arc(0, 0, 0.85, Math.PI * 0.3, Math.PI * 1.7); c.arc(0.35, 0, 0.62, Math.PI * 1.55, Math.PI * 0.45, true); c.closePath(); c.fill(); },
-    gota: (c) => { c.beginPath(); c.moveTo(0, -0.95); c.bezierCurveTo(0.2, -0.5, 0.75, 0, 0.7, 0.3); c.arc(0, 0.3, 0.7, 0, Math.PI); c.bezierCurveTo(-0.75, 0, -0.2, -0.5, 0, -0.95); c.fill(); },
-    seta: (c) => { c.beginPath(); c.moveTo(0.9, 0); c.lineTo(0.1, -0.75); c.lineTo(0.1, -0.3); c.lineTo(-0.85, -0.3); c.lineTo(-0.85, 0.3); c.lineTo(0.1, 0.3); c.lineTo(0.1, 0.75); c.closePath(); c.fill(); },
-    raio: (c) => { c.beginPath(); c.moveTo(0.2, -0.95); c.lineTo(-0.55, 0.1); c.lineTo(-0.05, 0.1); c.lineTo(-0.25, 0.95); c.lineTo(0.6, -0.15); c.lineTo(0.08, -0.15); c.closePath(); c.fill(); },
-    cruz: (c) => { c.fillRect(-0.28, -0.85, 0.56, 1.7); c.fillRect(-0.85, -0.28, 1.7, 0.56); },
   };
   const ICONES = {
     chave: (c) => { c.beginPath(); c.arc(-0.45, 0, 0.38, 0, TAU); c.fill(); c.fillRect(-0.1, -0.12, 0.95, 0.24); c.fillRect(0.55, 0.1, 0.14, 0.3); c.fillRect(0.3, 0.1, 0.14, 0.22);
       furo(c, () => { c.beginPath(); c.arc(-0.45, 0, 0.15, 0, TAU); c.fill(); }); },
     peixe: (c) => { c.beginPath(); c.ellipse(-0.1, 0, 0.62, 0.38, 0, 0, TAU); c.fill(); c.beginPath(); c.moveTo(0.4, 0); c.lineTo(0.9, -0.38); c.lineTo(0.9, 0.38); c.closePath(); c.fill();
       furo(c, () => { c.beginPath(); c.arc(-0.42, -0.08, 0.08, 0, TAU); c.fill(); }); },
-    maca: (c) => { c.beginPath(); c.arc(-0.28, 0.12, 0.5, 0, TAU); c.arc(0.28, 0.12, 0.5, 0, TAU); c.fill(); c.fillRect(-0.05, -0.75, 0.1, 0.35); c.beginPath(); c.ellipse(0.25, -0.6, 0.22, 0.1, -0.5, 0, TAU); c.fill(); },
-    casa: (c) => { c.beginPath(); c.moveTo(0, -0.9); c.lineTo(0.9, -0.05); c.lineTo(-0.9, -0.05); c.closePath(); c.fill(); c.fillRect(-0.62, -0.05, 1.24, 0.9);
-      furo(c, () => c.fillRect(-0.15, 0.35, 0.3, 0.5)); },
-    guarda_chuva: (c) => { c.beginPath(); c.arc(0, 0, 0.88, Math.PI, 0); c.closePath(); c.fill(); c.fillRect(-0.05, 0, 0.1, 0.7); c.lineWidth = 0.1; c.beginPath(); c.arc(-0.15, 0.7, 0.15, 0, Math.PI); c.stroke(); },
-    relogio: (c, v) => { c.lineWidth = 0.14; c.beginPath(); c.arc(0, 0, 0.8, 0, TAU); c.stroke(); const h = (v && v.hora != null ? v.hora : 3);
-      c.lineWidth = 0.12; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos((h / 12) * TAU - Math.PI / 2) * 0.42, Math.sin((h / 12) * TAU - Math.PI / 2) * 0.42); c.stroke();
-      c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -0.62); c.stroke(); },
-    olho: (c) => { c.beginPath(); c.moveTo(-0.95, 0); c.quadraticCurveTo(0, -0.85, 0.95, 0); c.quadraticCurveTo(0, 0.85, -0.95, 0); c.fill();
-      furo(c, () => { c.beginPath(); c.arc(0, 0, 0.34, 0, TAU); c.fill(); }); c.beginPath(); c.arc(0.06, 0, 0.17, 0, TAU); c.fill(); },
-    lampada: (c) => { c.beginPath(); c.arc(0, -0.25, 0.6, Math.PI * 0.8, Math.PI * 2.2); c.lineTo(0.25, 0.55); c.lineTo(-0.25, 0.55); c.closePath(); c.fill(); c.fillRect(-0.25, 0.62, 0.5, 0.14); c.fillRect(-0.18, 0.82, 0.36, 0.12); },
-    foguete: (c) => { c.beginPath(); c.moveTo(0, -1); c.quadraticCurveTo(0.5, -0.4, 0.35, 0.5); c.lineTo(-0.35, 0.5); c.quadraticCurveTo(-0.5, -0.4, 0, -1); c.fill();
-      c.beginPath(); c.moveTo(-0.35, 0.2); c.lineTo(-0.7, 0.75); c.lineTo(-0.3, 0.55); c.moveTo(0.35, 0.2); c.lineTo(0.7, 0.75); c.lineTo(0.3, 0.55); c.fill(); },
+    lua: (c) => { c.beginPath(); c.arc(0, 0, 0.85, Math.PI * 0.3, Math.PI * 1.7); c.arc(0.35, 0, 0.62, Math.PI * 1.55, Math.PI * 0.45, true); c.closePath(); c.fill(); },
+    seta: (c) => { c.beginPath(); c.moveTo(0.9, 0); c.lineTo(0.1, -0.75); c.lineTo(0.1, -0.3); c.lineTo(-0.85, -0.3); c.lineTo(-0.85, 0.3); c.lineTo(0.1, 0.3); c.lineTo(0.1, 0.75); c.closePath(); c.fill(); },
+    raio: (c) => { c.beginPath(); c.moveTo(0.2, -0.95); c.lineTo(-0.55, 0.1); c.lineTo(-0.05, 0.1); c.lineTo(-0.25, 0.95); c.lineTo(0.6, -0.15); c.lineTo(0.08, -0.15); c.closePath(); c.fill(); },
     nota_musical: (c) => { c.beginPath(); c.ellipse(-0.3, 0.55, 0.32, 0.24, -0.4, 0, TAU); c.fill(); c.fillRect(-0.02, -0.85, 0.12, 1.4); c.beginPath(); c.moveTo(0.1, -0.85); c.quadraticCurveTo(0.7, -0.6, 0.55, -0.1); c.quadraticCurveTo(0.5, -0.45, 0.1, -0.5); c.fill(); },
-    gato: (c) => { c.beginPath(); c.arc(0, 0.15, 0.68, 0, TAU); c.fill(); c.beginPath(); c.moveTo(-0.62, -0.1); c.lineTo(-0.5, -0.9); c.lineTo(-0.12, -0.5); c.moveTo(0.62, -0.1); c.lineTo(0.5, -0.9); c.lineTo(0.12, -0.5); c.fill();
-      furo(c, () => { c.beginPath(); c.ellipse(-0.25, 0.05, 0.1, 0.16, 0, 0, TAU); c.ellipse(0.25, 0.05, 0.1, 0.16, 0, 0, TAU); c.fill(); }); },
   };
+  const ASSIMETRICOS = ['peixe', 'chave', 'lua', 'seta', 'raio', 'nota_musical'];
 
+  // ---------- EMOJIS por mecanica (Noto Color Emoji, OFL). Criterio: no celular, item de 150-250 px, a diferenca
+  // se ve em 1-3 s. Nada de girado < 25 graus, tom < 25% ou "tremor".
+  const E_COR = ['🍎', '🍓', '🐸', '🦋', '🌵', '🎈', '🚗', '💎', '🍇', '🐙', '🦄', '🌷', '🐳', '🦀', '🍄', '🎁', '🧁', '🐠', '🦜', '🍭', '🧢', '🐞'];
+  const E_ESPELHO = ['🦒', '🐌', '🦕', '🐘', '🐊', '🦆', '🐎', '🐕', '🐈', '🦔', '🚗', '🚚', '🛵', '🐓', '🐋', '🦖', '🐢', '🦩', '🚲', '🐇', '🦘', '🐄', '🐖', '🦓', '🐁', '🦨'];
+  const E_EXPR = [
+    [['😀', '😎'], ['😄', '😭'], ['🙂', '😉'], ['😐', '😮'], ['😺', '😾'], ['🐵', '🙈'], ['😃', '😡'], ['🙂', '🙃'], ['😊', '😴'], ['😀', '😜']],
+    [['😀', '😃'], ['😐', '😑'], ['🙈', '🙊'], ['😺', '😸'], ['😗', '😙'], ['😮', '😯'], ['🐥', '🐤'], ['😄', '😁'], ['🙂', '😐'], ['😉', '😜']],
+  ];
+  const E_PRIMO = [
+    [['🐼', '🐨'], ['🍅', '🍎'], ['🏀', '🍊'], ['⚽', '🏐'], ['🐯', '🦁'], ['🦊', '🐶'], ['🍩', '🍪'], ['🐸', '🐢'], ['🌻', '🌼'], ['🐮', '🐷'], ['🍋', '🍌'], ['🐝', '🐞'], ['🐧', '🐦']],
+    [['🐭', '🐹'], ['🌕', '🌝'], ['🦝', '🐺'], ['🍩', '🥯'], ['🐳', '🐋'], ['🐟', '🐠'], ['🐔', '🐓'], ['🌲', '🌳'], ['🍦', '🍧'], ['🧁', '🍰'], ['🐑', '🐐'], ['🐶', '🐕'], ['🐥', '🐣']],
+  ];
+  const E_PEDACO = ['🍪', '🍩', '🍕', '🧀', '🍎', '🍊', '🍉', '🍔', '🌕', '🍋', '🥝', '🍰', '⚽', '🥯', '🍑', '🎂', '🍞', '🥨'];
+  const LETRAS = [['O', 'Q'], ['E', 'F'], ['8', 'B'], ['P', 'R'], ['C', 'G'], ['M', 'N'], ['b', 'd'], ['p', 'q'], ['U', 'V'], ['5', 'S'], ['2', 'Z'], ['W', 'M']];
+  const NOME = { '🍎': 'APPLE', '🍓': 'STRAWBERRY', '🐸': 'FROG', '🦋': 'BUTTERFLY', '🌵': 'CACTUS', '🎈': 'BALLOON', '🚗': 'CAR', '💎': 'GEM',
+    '🍇': 'GRAPES', '🐙': 'OCTOPUS', '🦄': 'UNICORN', '🌷': 'TULIP', '🐳': 'WHALE', '🦀': 'CRAB', '🍄': 'MUSHROOM', '🎁': 'GIFT', '🧁': 'CUPCAKE',
+    '🐠': 'FISH', '🦜': 'PARROT', '🍭': 'LOLLIPOP', '🧢': 'CAP', '🐞': 'LADYBUG', '🦒': 'GIRAFFE', '🐌': 'SNAIL', '🦕': 'DINO', '🐘': 'ELEPHANT',
+    '🐊': 'CROCODILE', '🦆': 'DUCK', '🐎': 'HORSE', '🐕': 'DOG', '🐈': 'CAT', '🦔': 'HEDGEHOG', '🚚': 'TRUCK', '🛵': 'SCOOTER', '🐓': 'ROOSTER',
+    '🐋': 'WHALE', '🦖': 'T-REX', '🐢': 'TURTLE', '🦩': 'FLAMINGO', '🚲': 'BIKE', '🐇': 'BUNNY', '🦘': 'KANGAROO', '🐄': 'COW', '🐖': 'PIG',
+    '🦓': 'ZEBRA', '🐁': 'MOUSE', '🦨': 'SKUNK', '🍪': 'COOKIE', '🍩': 'DONUT', '🍕': 'PIZZA', '🧀': 'CHEESE', '🍊': 'ORANGE', '🍉': 'WATERMELON',
+    '🍔': 'BURGER', '🌕': 'MOON', '🍋': 'LEMON', '🥝': 'KIWI', '🍰': 'CAKE', '⚽': 'BALL', '🥯': 'BAGEL', '🍑': 'PEACH', '🎂': 'CAKE', '🍞': 'BREAD',
+    '🥨': 'PRETZEL', '🐼': 'PANDA', '🐨': 'KOALA', '🍅': 'TOMATO', '🏀': 'BALL', '🐯': 'TIGER', '🦁': 'LION', '🦊': 'FOX', '🐶': 'PUPPY', '🐮': 'COW',
+    '🐝': 'BEE', '🐧': 'PENGUIN', '🐭': 'MOUSE', '🦝': 'RACCOON', '🐟': 'FISH', '🐔': 'CHICKEN', '🌲': 'TREE', '🌳': 'TREE', '🍦': 'ICE CREAM',
+    '🐑': 'SHEEP', '🐥': 'CHICK', '🌻': 'FLOWER', '🌼': 'FLOWER', '🍋': 'LEMON', '🐹': 'HAMSTER', '🌝': 'MOON', '🐺': 'WOLF', '😀': 'FACE',
+    '😄': 'FACE', '🙂': 'FACE', '😐': 'FACE', '😺': 'CAT', '🐵': 'MONKEY', '😃': 'FACE', '😊': 'FACE', '🙈': 'MONKEY', '😗': 'FACE', '😮': 'FACE',
+    '😉': 'FACE', '🐸 ': 'FROG' };
+
+  // ---------- cores
   function rgb(hex) {
     let h = String(hex).replace('#', ''); if (h.length === 3) h = h.split('').map((x) => x + x).join('');
     const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   }
-  function clarear(hex, f) {   // f>0 clareia, f<0 escurece
-    const ch = rgb(hex).map((v) => Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f)));
-    return 'rgb(' + ch.join(',') + ')';
+  const luz = (hex) => { const [r, g, b] = rgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+  function alfa(hex, a) { const [r, g, b] = rgb(hex); return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')'; }
+  function girarMatiz(hex, graus) {
+    const [r, g, b] = rgb(hex).map((v) => v / 255);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    let h = 0, s = 0;
+    if (d > 0) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h *= 60;
+    }
+    h = (((h + graus) % 360) + 360) % 360;
+    return 'hsl(' + Math.round(h) + ',' + Math.round(s * 100) + '%,' + Math.round(l * 100) + '%)';
   }
-  function misturar(a, b, k) { const x = rgb(a), y = rgb(b); return 'rgb(' + x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',') + ')'; }
 
-  // FRASES PADRAO da legenda (E2), por idioma: abertura, escalada entre niveis, revelacao, fim
-  const FRASES = {
-    en: { abre: 'Find the odd one out', sobe: ['Now look closer', 'It gets harder', "Don't blink", 'Most people quit here'], ultimo: 'Final level',
-      achou: 'Found it?', fim: 'How many did you get? _/N',
-      cta: { placar: 'Comment your score', like: 'Like if you got N/N', inscr: 'Subscribe', inscrito: 'Subscribed', sub: 'New levels every day' } },
-    es: { abre: 'Encuentra el diferente', sobe: ['Ahora mira mejor', 'Se pone difícil', 'No parpadees', 'Casi todos fallan aquí'], ultimo: 'Último nivel',
-      achou: '¿Lo viste?', fim: '¿Cuántos encontraste? _/N',
-      cta: { placar: 'Comenta tu puntaje', like: 'Like si sacaste N/N', inscr: 'Suscríbete', inscrito: 'Suscrito', sub: 'Niveles nuevos cada día' } },
-    pt: { abre: 'Ache o diferente', sobe: ['Agora olhe melhor', 'Fica mais difícil', 'Não pisque', 'Quase todos erram aqui'], ultimo: 'Último nível',
-      achou: 'Achou?', fim: 'Quantos você achou? _/N',
-      cta: { placar: 'Comente sua nota', like: 'Curta se fez N/N', inscr: 'Inscreva-se', inscrito: 'Inscrito', sub: 'Níveis novos todo dia' } },
+  // ---------- TEMAS (fundo a -> b, cor do titulo, contorno do titulo). 16 temas; 1 por rodada, sem repetir no video
+  const TEMAS = [
+    { n: 'roxo_lima', a: '#7B2FF7', b: '#4B10B0', t: '#9BE22D', k: '#111111' },
+    { n: 'azul_amarelo', a: '#2F6FE0', b: '#173C9A', t: '#FFD23F', k: '#111111' },
+    { n: 'vinho_rosa', a: '#8E1F3A', b: '#52101F', t: '#FF9EC4', k: '#111111' },
+    { n: 'indigo_laranja', a: '#3B3F9F', b: '#1F225C', t: '#FF8A1F', k: '#111111' },
+    { n: 'garrafa_amarelo', a: '#0F3B2E', b: '#05201A', t: '#FFE14D', k: '#111111' },
+    { n: 'preto_neon', a: '#1C1C2A', b: '#050507', t: '#39FF14', k: '#000000' },
+    { n: 'turquesa_coral', a: '#13A8A8', b: '#08605F', t: '#FF7A6B', k: '#111111' },
+    { n: 'laranja_noite', a: '#FF8C1A', b: '#C8430B', t: '#FFFFFF', k: '#14213D' },
+    { n: 'chiclete_ciano', a: '#FF4FA3', b: '#B8155A', t: '#7DF9FF', k: '#111111' },
+    { n: 'ceu_branco', a: '#4FC3F7', b: '#0277BD', t: '#FFFFFF', k: '#0D2B45' },
+    { n: 'menta_roxo', a: '#3DDC97', b: '#0B8F61', t: '#FFFFFF', k: '#3C1053' },
+    { n: 'vermelho_amarelo', a: '#E63946', b: '#8E0208', t: '#FFD60A', k: '#111111' },
+    { n: 'mostarda_preto', a: '#FFB703', b: '#F07800', t: '#111111', k: '#FFFFFF' },
+    { n: 'lavanda_amarelo', a: '#B79CED', b: '#6F52BD', t: '#FFF35C', k: '#2A1458' },
+    { n: 'petroleo_laranja', a: '#006D80', b: '#002B36', t: '#FFA62B', k: '#111111' },
+    { n: 'cereja_branco', a: '#C9184A', b: '#760C2B', t: '#FFFFFF', k: '#111111' },
+  ];
+  const PADROES = ['liso', 'losangos', 'raios', 'bokeh', 'glitter', 'synthwave', 'bolinhas', 'listras'];
+  const FONTES = { anton: (px) => px + 'px Anton', montserrat: (px) => '800 ' + Math.round(px * 0.86) + 'px Montserrat', lilita: (px) => px + 'px "Lilita One"' };
+  const LAYOUTS = ['branco', 'branco', 'escuro', 'nenhum'];
+  const FONTE_EMOJI = '"Noto Color Emoji"';
+
+  // ---------- TEXTOS por idioma
+  const TXT = {
+    en: { titulos: ['FIND THE ODD ONE', 'SPOT THE DIFFERENT ONE', 'WHICH ONE IS DIFFERENT?', 'FIND THE ODD EMOJI', 'SPOT THE ODD ONE OUT', 'ONE IS DIFFERENT', 'FIND THE DIFFERENT ONE', 'CAN YOU SPOT IT?'],
+      oddDe: (x) => 'FIND THE ODD ' + x, rotulos: [['EASY', 'MEDIUM', 'SNEAKY', 'EXPERT', 'BOSS'], ['WARM UP', 'FOCUS', 'BOSS', 'LEGEND', 'GOD MODE'], 'LEVEL', 'ROUND', '#/N'],
+      linha: 'ROW', coluna: 'COL', board: 'FIND', virados: 'FIND THE 3 FLIPPED', cores3: 'FIND THE 3 ODD COLORS', numero: 'NUMBER', letra: 'LETTER', face: 'FACE' },
+    es: { titulos: ['ENCUENTRA EL DIFERENTE', '¿CUÁL ES DIFERENTE?', 'BUSCA EL INTRUSO', 'ENCUENTRA EL EMOJI DIFERENTE', '¿LO PUEDES VER?', 'UNO ES DIFERENTE'],
+      oddDe: null, rotulos: [['FÁCIL', 'MEDIO', 'TRAMPOSO', 'EXPERTO', 'JEFE'], 'NIVEL', 'RONDA', '#/N'],
+      linha: 'FILA', coluna: 'COL', board: 'ENCUENTRA', virados: 'ENCUENTRA LOS 3 VOLTEADOS', cores3: 'ENCUENTRA LOS 3 COLORES', numero: '', letra: '', face: '' },
+    pt: { titulos: ['ACHE O DIFERENTE', 'QUAL É DIFERENTE?', 'ENCONTRE O INTRUSO', 'ACHE O EMOJI DIFERENTE', 'CONSEGUE ACHAR?', 'UM É DIFERENTE'],
+      oddDe: null, rotulos: [['FÁCIL', 'MÉDIO', 'TRAIÇOEIRO', 'EXPERT', 'CHEFÃO'], 'NÍVEL', 'RODADA', '#/N'],
+      linha: 'LINHA', coluna: 'COL', board: 'ACHE', virados: 'ACHE OS 3 VIRADOS', cores3: 'ACHE AS 3 CORES', numero: '', letra: '', face: '' },
   };
 
+  // grade por rodada (colunas x linhas)
+  const GRADES = [[3, 4], [4, 5], [4, 6], [5, 7]];
+  // mecanicas por rodada: facil -> medio -> "sneaky"; nunca repete no video
+  const POOL = [['cor', 'primo', 'cor'], ['espelhado', 'expressao', 'letra', 'primo'], ['sem_pedaco', 'numero', 'expressao', 'espelhado']];
+  const MECANICAS = ['cor', 'espelhado', 'expressao', 'primo', 'sem_pedaco', 'numero', 'letra'];
+
   function criar(tela, spec, U) {
-    const c = tela.getContext('2d'); const W = spec.w, H = spec.h;
-    const num = (v, a, b, p) => { const x = Number(v); return Number.isFinite(x) ? U.clamp(x, a, b) : p; };
-    const corOk = (x, p) => (/^#[0-9a-fA-F]{3,6}$/.test(String(x || '')) ? x : p);
-    const FUNDOS = ['#FFD23F', '#3EC1F3', '#7CFF8A', '#FF8FB1', '#B07CFF', '#FF9F45'];
-    const TINTAS = ['#1B1B2F', '#C0392B', '#1F6FEB', '#11823B', '#7B2CBF', '#B35C00'];
-    const REVELA = 1.3;   // segundos finais de cada nivel: a resposta (o "plim" do som cai aqui)
-    const FONTE = '"Lilita One", sans-serif';
-    const N = spec.cenas.length;
-    // o cartao da grade: dentro da zona segura (botoes do app a direita, legenda do app embaixo de 1440)
-    // 14/11 (dono: "legendas e imagens nao estao centralizadas"): o cartao ia de 50 a W-185 (centro em 43% da
-    // largura, fugindo dos botoes do app). Agora e' simetrico; os botoes do app ficam sobre a borda do fundo.
-    const GX0 = 64, GX1 = W - 64, GY0 = 500, GY1 = 1440, CX = (GX0 + GX1) / 2, PAD = 18;
-    // MAIS DIFICIL (23/10, pedido do dono): a grade e a sutileza tem um PISO que sobe a cada nivel.
-    // SIMETRIA: girar um circulo, girar 90 graus um quadrado ou espelhar um coracao nao muda nada.
-    const GIRO_INVISIVEL = { circulo: 1 }, ESPELHO_INVISIVEL = { circulo: 1, quadrado: 1, cruz: 1, hexagono: 1, estrela: 1, coracao: 1, gota: 1, triangulo: 1,
-      casa: 1, guarda_chuva: 1, lampada: 1, foguete: 1, maca: 0 };
-    const usados = new Set();
-    const niveis = spec.cenas.map((cn, i) => {
-      const r = U.rng((spec.semente || 'quiz') + ':' + i);
-      const col = Math.max(Math.round(num(cn.colunas, 4, 12, 6)), Math.min(10, 6 + i)), lin = Math.max(Math.round(num(cn.linhas, 5, 16, 9)), Math.min(16, 9 + 2 * i));
-      let tipo = ['letras', 'formas', 'icones', 'cores'].includes(cn.tipo) ? cn.tipo : 'letras';
-      const desenho = FORMAS[cn.base] || ICONES[cn.base];
-      if (tipo !== 'letras' && !desenho) tipo = 'letras';
-      const dif = Math.max(num(cn.dificuldade, 1, 5, 1 + Math.min(4, i)), Math.min(5, 2 + i));
-      let modo = String(cn.diferente || (tipo === 'letras' ? 'Q' : 'girado')).slice(0, 14);
-      // 14/11 (dono: "precisamos de mais variacoes dificeis, nao apenas angulo e cor, para variar de um video para o outro"):
-      // novos modos (achatado, esticado, ponto extra) e RODIZIO: o mesmo modo nunca se repete no video, e quando o
-      // roteiro manda girado/cor (os mais comuns), o modo sai de um sorteio pela semente -- cada video tem a sua mistura.
-      if (tipo !== 'letras' && tipo !== 'cores') {
-        const POOL = ['achatado', 'ponto', 'esticado', 'sem_pedaco', 'maior', 'girado', 'menor', 'espelhado'];
-        const valido = (m) => !(m === 'girado' && GIRO_INVISIVEL[cn.base]) && !(m === 'espelhado' && ESPELHO_INVISIVEL[cn.base]) && !usados.has(m);
-        if (usados.has(modo) || modo === 'girado' || !cn.diferente) {
-          const ini = Math.floor(r() * POOL.length);
-          for (let j = 0; j < POOL.length; j++) { const m = POOL[(ini + j) % POOL.length]; if (valido(m)) { modo = m; break; } }
-        }
-        usados.add(modo);
-      }
-      if (tipo !== 'letras') {
-        if (modo === 'girado' && GIRO_INVISIVEL[cn.base]) modo = 'sem_pedaco';
-        if (modo === 'espelhado' && ESPELHO_INVISIVEL[cn.base]) modo = GIRO_INVISIVEL[cn.base] ? 'sem_pedaco' : 'girado';
-        if (modo === 'hora' && cn.base !== 'relogio') modo = 'girado';
-      }
-      const fundo = corOk(cn.cor, FUNDOS[i % FUNDOS.length]);
-      const nv = { col, lin, tipo, base: String(cn.base || 'O').slice(0, 14), dif: modo, desenho, nivelDif: dif,
-        alvo: Math.floor(r() * col * lin), fundo, tinta: TINTAS[i % TINTAS.length], papel: misturar(fundo, '#FFFFFF', 0.9),
-        rotulo: String(cn.texto || 'LEVEL ' + (i + 1)).toUpperCase().slice(0, 24) };
-      // posicoes FIXAS de cada celula (a revelacao acha o diferente sem reproduzir o sorteio)
-      const cw = (GX1 - GX0 - 2 * PAD) / col, ch = (GY1 - GY0 - 2 * PAD) / lin;
-      // CAMUFLAGEM (23/10): da dificuldade 3 em diante os itens tremem de lugar; o diferente nao "salta"
-      const rj = U.rng((spec.semente || 'quiz') + ':j' + i), tremor = dif >= 3 ? (dif - 2) * 0.05 : 0;
-      nv.cw = cw; nv.ch = ch; nv.tam = Math.floor(Math.min(cw * 0.84, ch * 0.84));
-      nv.pos = [];
-      for (let k = 0; k < col * lin; k++) {
-        const jx = (rj() - 0.5) * 2 * tremor * cw, jy = (rj() - 0.5) * 2 * tremor * ch, jc = rj();
-        nv.pos.push({ x: GX0 + PAD + (k % col + 0.5) * cw + jx, y: GY0 + PAD + (Math.floor(k / col) + 0.5) * ch + jy, tom: jc });
-      }
-      return nv;
-    });
-
-    // ---- LEGENDA DO ALTO (E2): spec.legendas > frases entre aspas da premissa > padrao do idioma
+    const c = tela.getContext('2d'); const W = spec.w || 1080, H = spec.h || 1920, CX = W / 2;
+    const BOARD = /^board/i.test(String(spec.molde || ''));
+    const cenas = BOARD ? spec.cenas.slice(0, 1) : spec.cenas;
+    const N = cenas.length;
+    const semente = String(spec.semente || spec.fila_id || 'quiz');
+    const R = (k) => U.rng(semente + ':' + k);
+    const escolher = (lista, r) => lista[Math.floor(r() * lista.length) % lista.length];
+    const embaralhar = (lista, r) => { const a = lista.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const V = (spec.visual && typeof spec.visual === 'object') ? spec.visual : {};
     const lingua = /^es/i.test(spec.idioma || '') ? 'es' : /^pt/i.test(spec.idioma || '') ? 'pt' : 'en';
-    const F = FRASES[lingua];
-    let roteiro = Array.isArray(spec.legendas) ? spec.legendas.map(String) : null;
-    // 14/11: a premissa e' nota interna (muitas vezes em portugues) -- legendas em PT apareciam no canal em ingles.
-    // So' spec.legendas, cena.legenda ou o padrao do idioma.
-    if (false) {
-      const prem = String((spec.metadados && spec.metadados.premissa) || '');
-      const aspas = [...prem.matchAll(/['‘’"“”]([^'‘’"“”]{4,42})['‘’"“”]/g)].map((m) => m[1].trim())
-        .filter((s) => /[a-zA-ZÀ-ÿ]/.test(s) && !/[{}<>]/.test(s));
-      if (aspas.length >= 2) roteiro = aspas;
-    }
-    const TITULO_ATE = 2.5;
-    const curto0 = !!spec.titulo && (spec.cenas[0].fim - spec.cenas[0].ini) - REVELA - TITULO_ATE < 0.8;
-    const legendaNivel = (i) => {
-      const cn = spec.cenas[i];
-      if (cn.legenda) return String(cn.legenda);
-      if (roteiro) {
-        // abertura no nivel 1; as frases do meio nos niveis seguintes; a ultima frase e' o fim.
-        // Nivel 1 curto (o cartaz do titulo ocupa o alto ate' a revelacao): a abertura passa para o nivel 2.
-        const lista = [roteiro[0]].concat(roteiro.slice(1, roteiro.length > 2 ? -1 : undefined));
-        const k = curto0 ? i - 1 : i;
-        if (k >= 0 && k < lista.length) return lista[k];
-      }
-      return padrao[i];
-    };
-    // padrao (E10): nunca repete o rotulo do nivel ("LOOK CLOSER" sob "NOW LOOK CLOSER", "FINAL LEVEL" sob
-    // "FINAL ROUND") nem a frase de um nivel anterior
-    const palavras = (x) => String(x).toUpperCase().split(/[^A-Z0-9À-Ý%]+/).filter((w) => w.length >= 4 || /%/.test(w));
-    const usadas = new Set();
-    const padrao = niveis.map((nv, i) => {
-      const rot = new Set(palavras(nv.rotulo));
-      const ok = (f) => !usadas.has(f) && !palavras(f).some((w) => rot.has(w));
-      const fila = i === 0 ? [F.abre, ...F.sobe] : i === N - 1 && N > 2 ? [F.ultimo, ...F.sobe] : F.sobe.slice((i - 1) % F.sobe.length).concat(F.sobe);
-      const f = fila.find(ok) || '';
-      usadas.add(f); return f;
-    });
-    const legendaFim = () => {
-      if (roteiro && roteiro.length >= 3 && /\?\s*$/.test(roteiro[roteiro.length - 1])) return roteiro[roteiro.length - 1] + ' _/' + N;
-      return F.fim.replace('N', String(N));
-    };
+    const T = TXT[lingua];
+    const num = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : d);
+    const REVELA = U.clamp(num(spec.revela_s, BOARD ? 1.0 : 0.8), 0.3, 2.5);
+    /* spec antigo: cta_s (encerramento) vira respiro final com o circulo; spec novo: fim_s */
+    const FIM = U.clamp(num(spec.fim_s, num(spec.cta_s, 0)), 0, 3);
+    const REVELAR_FINAL = spec.revelar_final !== false;
 
-    // ---- camadas fixas por nivel: fundo (listras + vinheta) e cartao com a grade (D1)
-    const camadas = new Map();
-    function fundoDe(nv) {
-      return U.camada(W, H, (g) => {
-        g.fillStyle = nv.fundo; g.fillRect(0, 0, W, H);
-        g.save(); g.globalAlpha = 0.10; g.fillStyle = '#FFFFFF'; g.translate(W / 2, H / 2); g.rotate(-0.42);
-        for (let x = -H; x < H; x += 120) g.fillRect(x, -H, 52, 2 * H);
-        g.restore();
-        const v = g.createRadialGradient(W / 2, H * 0.48, H * 0.25, W / 2, H * 0.5, H * 0.75);
-        v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.22)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
+    // ---- VARIACAO por semente
+    const rv = R('visual');
+    const ordemTemas = embaralhar(TEMAS.map((_, i) => i), rv);
+    const i0 = TEMAS.findIndex((x) => x.n === V.tema0);
+    if (i0 >= 0) { ordemTemas.splice(ordemTemas.indexOf(i0), 1); ordemTemas.unshift(i0); }
+    /* corte seco precisa TROCAR o tema de verdade: rodada seguinte com matiz >= 60 graus ou luz >= 0,3 de distancia
+       (antes saiam cereja -> vinho, dois fundos vermelhos seguidos) */
+    {
+      const hl = (hex) => { const [r, g, b] = rgb(hex).map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+        let h = 0; if (d > 0) h = (mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+        return [((h % 360) + 360) % 360, (mx + mn) / 2]; };
+      const longe = (x, y) => { const [ha, la] = hl(TEMAS[x].a), [hb, lb] = hl(TEMAS[y].a), dh = Math.abs(ha - hb);
+        return Math.min(dh, 360 - dh) >= 60 || Math.abs(la - lb) >= 0.3; };
+      const resto = ordemTemas.splice(1);
+      while (resto.length) { const k = resto.findIndex((x) => longe(ordemTemas[ordemTemas.length - 1], x)); ordemTemas.push(resto.splice(k >= 0 ? k : 0, 1)[0]); }
+    }
+    const ordemPadroes = embaralhar(PADROES, rv);
+    if (PADROES.includes(V.padrao)) { ordemPadroes.splice(ordemPadroes.indexOf(V.padrao), 1); ordemPadroes.unshift(V.padrao); }
+    const nomeFonte = FONTES[V.fonte] ? V.fonte : escolher(Object.keys(FONTES), rv);
+    const fonte = FONTES[nomeFonte];
+    const layout = ['branco', 'escuro', 'nenhum'].includes(V.layout) ? V.layout : escolher(LAYOUTS, rv);
+    const timerTipo = ['barra', 'anel'].includes(V.timer) ? V.timer : (rv() < 0.65 ? 'barra' : 'anel');
+    const rotIdx = Math.floor(rv() * (T.rotulos.length + 1));
+    const rotulosDe = V.rotulos === false ? null : rotIdx >= T.rotulos.length ? null : T.rotulos[rotIdx];
+    const linhaCol = V.linha_col != null ? !!V.linha_col : rv() < 0.5;
+    const modoTitulo = T.oddDe && rv() < 0.45 ? 'item' : 'fixo';
+    const tituloFixo = typeof V.titulo === 'string' && V.titulo ? V.titulo.toUpperCase() : escolher(T.titulos, rv);
+    const ang = rv() < 0.5 ? -1 : 1, vel = 18 + rv() * 18;
+    const temaDe = (i) => TEMAS[ordemTemas[i % ordemTemas.length]];
+    const padraoDe = (i) => ordemPadroes[i % ordemPadroes.length];
+
+    // ---- EMOJI: so' com a fonte carregada (palco.html espera `pronto`); sem ela, desenho vetorial/texto
+    const temFontes = !!(typeof document !== 'undefined' && document.fonts && typeof document.fonts.load === 'function');
+    let EMOJI = spec.emoji !== false && temFontes;
+
+    // ---- geometria (fracoes da tela: cartao em x 5-95%, y 13-86%)
+    const GX0 = W * 0.05, GX1 = W * 0.95, GY0 = H * 0.13, GY1 = H * 0.86, PAD = Math.round(W * 0.022);
+    const CEL_MIN = Math.round(W * 0.139);
+    const zonaProibida = (x, y) => x > W * 0.8 && y > H * 0.7;
+
+    function rotuloDe(i, cn) {
+      if (cn && cn.rotulo) return String(cn.rotulo).toUpperCase().slice(0, 16);
+      if (!rotulosDe) return '';
+      if (Array.isArray(rotulosDe)) return N <= rotulosDe.length ? rotulosDe[Math.min(i, rotulosDe.length - 1)] : (i + 1) + '/' + N;
+      if (rotulosDe === '#/N') return (i + 1) + '/' + N;
+      return rotulosDe + ' ' + (i + 1);
+    }
+
+    // ---- MOLDE A: rodadas
+    function mecanicasDoVideo(emoji) {
+      const r = R('mec'), usadas = new Set();
+      return cenas.map((cn, i) => {
+        let m = MECANICAS.includes(cn.mecanica) ? cn.mecanica : null;
+        if (!m && cn.tipo === 'letras' && cn.base && cn.diferente && String(cn.base).length <= 3 && String(cn.diferente).length <= 3 && cn.base !== cn.diferente) m = 'letra';
+        if (!m) {
+          const pool = embaralhar(POOL[Math.min(i, POOL.length - 1)], r).concat(embaralhar(MECANICAS, r));
+          m = pool.find((x) => !usadas.has(x)) || 'cor';
+        }
+        if (!emoji) m = { expressao: 'letra', primo: 'cor' }[m] || m;
+        if (usadas.has(m)) m = MECANICAS.map((x) => (emoji ? x : ({ expressao: 'letra', primo: 'cor' }[x] || x))).find((x) => !usadas.has(x)) || m;
+        usadas.add(m);
+        return m;
       });
     }
-    function desenharItem(g, nv, k, cx, cy, tam, forcarOdd) {
-      const odd = forcarOdd || k === nv.alvo;
-      if (nv.tipo === 'letras') { g.fillText(odd ? nv.dif : nv.base, cx, cy); return; }
-      const e = tam / 2.1, d = nv.nivelDif;
-      g.save(); g.translate(cx, cy);
-      let cor = nv.tinta;
-      // 14/11 (dono: "peixes iguais, chaves iguais, isso vai irritar; pode ser sutil mas tem que ter diferenca"): no nivel 5
-      // o diferente era 5% menor (~4 px), girado 6 graus ou 7% mais claro -- com o tremor, invisivel. Agora ha um PISO:
-      // sutil, mas achavel em ~7 s. O ruido de cor dos iguais caiu pela metade (nao pode imitar o diferente).
-      if (nv.tipo === 'cores' && d >= 4 && !odd) cor = clarear(nv.tinta, (nv.pos[k].tom - 0.5) * 0.025);
-      let v = null;
-      if (odd) {
-        const m = nv.tipo === 'cores' ? 'cor' : nv.dif;
-        if (m === 'girado') g.rotate(((18 + 24 * (5 - d) / 4) * Math.PI) / 180);   // 42 graus facil, 18 dificil (era 6: invisivel)
-        else if (m === 'espelhado') g.scale(-1, 1);
-        else if (m === 'maior') { const f = 1 + Math.max(0.14, 0.32 / d); g.scale(f, f); }   // >= 14% (era 5%)
-        else if (m === 'menor') { const f = 1 - Math.max(0.15, 0.3 / d); g.scale(f, f); }   // >= 15% (era 5%)
-        else if (m === 'cor') cor = clarear(nv.tinta, Math.max(0.16, 0.4 / d));   // >= 16% (era 7%)
-        else if (m === 'achatado') g.scale(1, 1 - Math.max(0.17, 0.32 / d));     // 14/11: mais baixo
-        else if (m === 'esticado') g.scale(1 - Math.max(0.17, 0.32 / d), 1);     // 14/11: mais estreito
-        else if (m === 'hora') v = { hora: 3 + Math.max(1, 6 - d) };
+    function montarRodadas(emoji) {
+      const mecs = mecanicasDoVideo(emoji), usadosChar = new Set();
+      let quadAnt = -1;
+      return cenas.map((cn, i) => {
+        const r = R('n' + i), dific = N > 1 ? i / (N - 1) : 0, faixa = dific < 0.5 ? 0 : 1;
+        let [col, lin] = GRADES[Math.min(i, GRADES.length - 1)];
+        if (Array.isArray(cn.grade) && cn.grade.length === 2 && Number.isFinite(Number(cn.grade[0])) && Number.isFinite(Number(cn.grade[1]))) {
+          col = U.clamp(Math.round(Number(cn.grade[0])), 2, 5); lin = U.clamp(Math.round(Number(cn.grade[1])), 2, 7);
+        }
+        const celDe = () => Math.floor(Math.min((GX1 - GX0 - 2 * PAD) / col, (GY1 - GY0 - 2 * PAD) / lin));
+        /* trava: celula nunca abaixo de ~150 px (item ilegivel no celular) */
+        while (celDe() < CEL_MIN && (col > 2 || lin > 2)) { if (lin * celDe() > col * celDe() && lin > col) lin--; else col--; }
+        const nv = { i, dific, col, lin, mec: mecs[i], tema: temaDe(i), padrao: padraoDe(i), rotulo: rotuloDe(i, cn) };
+        const naoUsado = (lista, f) => { const l = lista.filter((x) => !usadosChar.has(f ? f(x) : x)); return l.length ? l : lista; };
+        const base = cn.base ? String(cn.base).slice(0, 8) : '', dife = cn.diferente ? String(cn.diferente).slice(0, 8) : '';
+        const ehEmoji = (s) => s && !/^[\x20-\x7E]+$/.test(s);
+        nv.kind = 'emoji';
+        if (nv.mec === 'cor') {
+          if (emoji) { nv.base = ehEmoji(base) ? base : escolher(naoUsado(E_COR), r); }
+          else { nv.kind = 'vetor'; nv.desenho = FORMAS[base] || FORMAS[escolher(Object.keys(FORMAS), r)]; nv.corBase = escolher(['#E63946', '#2F6FE0', '#11823B', '#7B2CBF', '#FF8A1F'], r); }
+          nv.giro = Math.round([115, 90, 75, 70][Math.min(i, 3)] * (r() < 0.5 ? -1 : 1));
+        } else if (nv.mec === 'espelhado') {
+          if (emoji) nv.base = ehEmoji(base) ? base : escolher(naoUsado(E_ESPELHO), r);
+          else { nv.kind = 'vetor'; nv.desenho = ICONES[escolher(ASSIMETRICOS, r)]; nv.corBase = escolher(['#1B1B2F', '#C0392B', '#1F6FEB', '#7B2CBF'], r); }
+        } else if (nv.mec === 'expressao' || nv.mec === 'primo') {
+          const lista = (nv.mec === 'expressao' ? E_EXPR : E_PRIMO)[faixa];
+          let par = ehEmoji(base) && ehEmoji(dife) ? [base, dife] : escolher(naoUsado(lista, (p) => p[0]), r);
+          if (!(ehEmoji(base) && ehEmoji(dife)) && r() < 0.5 && nv.mec === 'primo') par = [par[1], par[0]];
+          nv.base = par[0]; nv.dif = par[1];
+        } else if (nv.mec === 'sem_pedaco') {
+          if (emoji) nv.base = ehEmoji(base) ? base : escolher(naoUsado(E_PEDACO), r);
+          else { nv.kind = 'vetor'; nv.desenho = FORMAS[escolher(['circulo', 'quadrado', 'hexagono', 'coracao'], r)]; nv.corBase = escolher(['#E63946', '#2F6FE0', '#11823B', '#FF8A1F'], r); }
+          nv.mordida = r() * TAU;
+        } else if (nv.mec === 'numero') {
+          nv.kind = 'texto';
+          if (/^\d{2,4}$/.test(base) && /^\d{2,4}$/.test(dife) && base !== dife) { nv.base = base; nv.dif = dife; }
+          else {
+            const ds = embaralhar(['1', '2', '3', '4', '5', '6', '7', '8', '9'], r).slice(0, i >= 2 ? 3 : 2);
+            nv.base = ds.join(''); const k = ds.length === 3 ? 1 + Math.floor(r() * 2) - 1 : 0; const o = ds.slice(); [o[k], o[k + 1]] = [o[k + 1], o[k]]; nv.dif = o.join('');
+          }
+        } else {
+          nv.kind = 'texto';
+          if (base && dife && base.length <= 3 && dife.length <= 3 && base !== dife) { nv.base = base; nv.dif = dife; }
+          else { const par = escolher(LETRAS, r); const inv = r() < 0.5; nv.base = inv ? par[1] : par[0]; nv.dif = inv ? par[0] : par[1]; }
+        }
+        usadosChar.add(nv.base);
+        // titulo da rodada: cena.titulo > visual.titulo > "FIND THE ODD <ITEM>" (en) > titulo sorteado do video
+        let nome = nv.kind === 'emoji' ? NOME[nv.base] : nv.mec === 'numero' ? T.numero : nv.mec === 'letra' ? T.letra : '';
+        if (nv.mec === 'expressao' && nome) nome = NOME[nv.base] === 'FACE' ? T.face : nome;
+        if (nv.mec === 'primo') nome = '';
+        nv.titulo = cn.titulo ? String(cn.titulo).toUpperCase().slice(0, 40) : (modoTitulo === 'item' && nome ? T.oddDe(nome) : tituloFixo);
+        // geometria: o cartao abraca a grade (sem cartao vazio), centrado na area
+        const cel = celDe();
+        nv.cel = cel; nv.tam = Math.floor(cel * 0.8);
+        const gw = col * cel, gh = lin * cel, cy = (GY0 + GY1) / 2;
+        nv.cx0 = CX - gw / 2 - PAD; nv.cy0 = cy - gh / 2 - PAD; nv.cw = gw + 2 * PAD; nv.ch = gh + 2 * PAD;
+        nv.pos = [];
+        for (let k = 0; k < col * lin; k++) {
+          const a = k % col, b = Math.floor(k / col);
+          nv.pos.push({ x: CX - gw / 2 + (a + 0.5) * cel, y: cy - gh / 2 + (b + 0.5) * cel, a, b, fase: (a * 0.9 + b * 1.3) % TAU });
+        }
+        // o diferente: fora do canto inferior direito (botoes do Shorts) e em outro quadrante que a rodada anterior
+        const quad = (q) => (q.a < col / 2 ? 0 : 1) + (q.b < lin / 2 ? 0 : 2);
+        let cand = nv.pos.map((q, k) => k).filter((k) => !zonaProibida(nv.pos[k].x, nv.pos[k].y) && quad(nv.pos[k]) !== quadAnt);
+        if (!cand.length) cand = nv.pos.map((q, k) => k).filter((k) => !zonaProibida(nv.pos[k].x, nv.pos[k].y));
+        nv.alvo = cand[Math.floor(r() * cand.length) % cand.length];
+        quadAnt = quad(nv.pos[nv.alvo]);
+        return nv;
+      });
+    }
+
+    // ---- MOLDE B: board unico (3 faixas de 3x10, um alvo por faixa)
+    function montarBoard(emoji) {
+      const cn = cenas[0] || {}, r = R('board');
+      let variante = ['primo', 'espelhado', 'cor'].includes(cn.variante) ? cn.variante : (r() < 0.6 ? 'primo' : 'espelhado');
+      if (!emoji && variante === 'primo') variante = 'cor';
+      const COLS = 3, LINS = 10, FX = 3, GAP = Math.round(W * 0.014);
+      const x0 = W * 0.035, x1 = W * 0.965, y0 = H * 0.165, y1 = H * 0.86;
+      const cw = Math.floor((x1 - x0 - 2 * PAD - (FX - 1) * GAP) / (COLS * FX)), chh = Math.floor((y1 - y0 - 2 * PAD) / LINS);
+      const tam = Math.floor(Math.min(cw, chh) * 0.95);
+      const gw = cw * COLS * FX + (FX - 1) * GAP, gh = chh * LINS;
+      const bx = CX - gw / 2, by = (y0 + y1) / 2 - gh / 2;
+      const faixas = [];
+      const usados = new Set();
+      for (let f = 0; f < FX; f++) {
+        const fx = { f, kind: emoji ? 'emoji' : 'vetor', mec: variante, x0: bx + f * (cw * COLS + GAP), y0: by, w: cw * COLS, h: gh };
+        if (variante === 'primo') {
+          const lista = E_PRIMO[0].concat(E_PRIMO[1]).filter((p) => !usados.has(p[0]) && !usados.has(p[1]));
+          let par = escolher(lista, r); if (r() < 0.5) par = [par[1], par[0]];
+          usados.add(par[0]); usados.add(par[1]); fx.base = par[0]; fx.dif = par[1];
+        } else if (emoji) {
+          const lista = (variante === 'espelhado' ? E_ESPELHO : E_COR).filter((e) => !usados.has(e));
+          fx.base = escolher(lista, r); usados.add(fx.base); fx.giro = 120 * (r() < 0.5 ? -1 : 1);
+        } else {
+          const nomes = variante === 'espelhado' ? ASSIMETRICOS : Object.keys(FORMAS);
+          const nm = escolher(nomes.filter((x) => !usados.has(x)), r); usados.add(nm);
+          fx.desenho = variante === 'espelhado' ? ICONES[nm] : FORMAS[nm]; fx.corBase = ['#E63946', '#2F6FE0', '#11823B'][f]; fx.giro = 120;
+        }
+        fx.pos = [];
+        for (let k = 0; k < COLS * LINS; k++) { const a = k % COLS, b = Math.floor(k / COLS); fx.pos.push({ x: fx.x0 + (a + 0.5) * cw, y: by + (b + 0.5) * chh, a, b, fase: (a * 0.9 + b * 1.3 + f) % TAU }); }
+        const cand = fx.pos.map((q, k) => k).filter((k) => !zonaProibida(fx.pos[k].x, fx.pos[k].y) && fx.pos[k].b > 0 && fx.pos[k].b < LINS - 1);
+        fx.alvo = cand[Math.floor(r() * cand.length) % cand.length];
+        faixas.push(fx);
       }
-      g.fillStyle = g.strokeStyle = cor;
-      g.scale(e, e);
-      nv.desenho(g, v);
-      if (odd && nv.dif === 'ponto' && nv.tipo !== 'cores') {   // 14/11: um pontinho a mais, colado no item
-        g.beginPath(); g.arc(0.78, -0.72, Math.max(0.12, 0.24 / d), 0, Math.PI * 2); g.fill();
-      }
-      if (odd && nv.dif === 'sem_pedaco' && nv.tipo !== 'cores') {   // corte em cunha pintado com o papel (E1)
-        furo(g, () => { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1.2, -0.25 * (6 - d) / 5 - 0.2, 0.25 * (6 - d) / 5 + 0.2); g.closePath(); g.fill(); });
+      return { variante, faixas, cw, chh, tam, cel: Math.min(cw, chh), cx0: bx - PAD, cy0: by - PAD, cw0: gw + 2 * PAD, ch0: gh + 2 * PAD, tema: temaDe(0), padrao: padraoDe(0) };
+    }
+
+    let rodadas = null, board = null;
+    function montar(emoji) { if (BOARD) board = montarBoard(emoji); else rodadas = montarRodadas(emoji); }
+    montar(EMOJI);
+
+    // ---- SPRITES dos itens (normal e diferente), feitos uma vez
+    const sprites = new Map();
+    const tintaTexto = layout === 'escuro' ? '#FFFFFF' : layout === 'nenhum' ? '#FFFFFF' : '#1B1B2F';
+    function pintarEmoji(g, ch, tam, filtro) {
+      g.font = '100px ' + FONTE_EMOJI; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      const w0 = (g.measureText(ch) || {}).width || 100;
+      const px = Math.max(10, Math.round((100 * tam) / Math.max(40, w0)));
+      g.font = px + 'px ' + FONTE_EMOJI;
+      const mm = g.measureText(ch) || {}, asc = mm.actualBoundingBoxAscent || px * 0.8, desc = mm.actualBoundingBoxDescent || px * 0.15;
+      if (filtro) g.filter = filtro;
+      g.fillText(ch, 0, (asc - desc) / 2);
+      g.filter = 'none';
+    }
+    function pintarItem(g, it, tam, odd) {
+      g.save();
+      const m = it.mec;
+      if (odd && m === 'espelhado') g.scale(-1, 1);
+      if (it.kind === 'emoji') {
+        const ch = odd && it.dif ? it.dif : it.base;
+        pintarEmoji(g, ch, tam, odd && m === 'cor' ? 'hue-rotate(' + it.giro + 'deg) saturate(1.3)' : null);
+      } else if (it.kind === 'texto') {
+        const txt = odd ? it.dif : it.base;
+        g.font = fonte(100); const w0 = (g.measureText(txt) || {}).width || 100;
+        const px = Math.round(Math.min(tam * 0.95, (100 * tam * 0.92) / Math.max(40, w0)));
+        g.font = fonte(px); g.textAlign = 'center'; g.textBaseline = 'middle';
+        if (layout === 'nenhum') { g.lineJoin = 'round'; g.lineWidth = Math.max(6, px * 0.12); g.strokeStyle = '#111'; g.strokeText(txt, 0, px * 0.04); }
+        g.fillStyle = tintaTexto; g.fillText(txt, 0, px * 0.04);
+      } else {
+        const e = tam / 2;
+        g.fillStyle = g.strokeStyle = odd && m === 'cor' ? girarMatiz(it.corBase, it.giro) : it.corBase;
+        g.scale(e, e);
+        if (layout === 'nenhum') { g.save(); g.scale(1.1, 1.1); g.fillStyle = '#FFFFFF'; it.desenho(g); g.restore(); g.fillStyle = odd && m === 'cor' ? girarMatiz(it.corBase, it.giro) : it.corBase; }
+        it.desenho(g);
       }
       g.restore();
+      if (odd && m === 'sem_pedaco') {
+        /* mordida: ~25-30% do item, com 2 dentinhos -- dentro do sprite (camada propria) */
+        const a = it.mordida || 0.7, d = tam * 0.42, rb = tam * 0.27;
+        const bx = Math.cos(a) * d, by = Math.sin(a) * d;
+        furo(g, () => {
+          g.beginPath(); g.arc(bx, by, rb, 0, TAU); g.fill();
+          const pa = a + Math.PI / 2;
+          for (const s of [-1, 1]) { g.beginPath(); g.arc(bx - Math.cos(a) * rb * 0.85 + Math.cos(pa) * s * rb * 0.62, by - Math.sin(a) * rb * 0.85 + Math.sin(pa) * s * rb * 0.62, rb * 0.36, 0, TAU); g.fill(); }
+        });
+      }
     }
-    function cartaoDe(nv) {
-      return U.camada(W, H, (g) => {
-        g.save(); g.shadowColor = 'rgba(0,0,0,0.28)'; g.shadowBlur = 36; g.shadowOffsetY = 14;
-        U.rr(g, GX0, GY0, GX1 - GX0, GY1 - GY0, 34); g.fillStyle = nv.papel; g.fill(); g.restore();
-        g.lineWidth = 5; g.strokeStyle = 'rgba(17,17,27,0.85)'; U.rr(g, GX0, GY0, GX1 - GX0, GY1 - GY0, 34); g.stroke();
-        PAPEL = nv.papel;
-        g.save(); g.font = nv.tam + 'px ' + FONTE; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = nv.tipo === 'letras' ? '#1B1B2F' : nv.tinta;
-        // sombra curta nos itens: da' volume sem borrar a diferenca
-        g.shadowColor = 'rgba(0,0,0,0.18)'; g.shadowBlur = Math.max(1, nv.tam * 0.05); g.shadowOffsetY = Math.max(1, nv.tam * 0.05);
-        for (let k = 0; k < nv.col * nv.lin; k++) desenharItem(g, nv, k, nv.pos[k].x, nv.pos[k].y, nv.tam);
-        g.restore();
-      });
-    }
-    function camadasDe(i) {
-      if (!camadas.has(i)) { if (camadas.size > 2) camadas.delete(camadas.keys().next().value); camadas.set(i, { fundo: fundoDe(niveis[i]), cartao: cartaoDe(niveis[i]) }); }
-      return camadas.get(i);
+    function spritesDe(chave, it, tam) {
+      const k = chave + ':' + (EMOJI ? 'e' : 'v');
+      if (!sprites.has(k)) {
+        const S = Math.ceil(tam * 1.3);
+        const fazer = (odd) => U.camada(S, S, (g) => { g.translate(S / 2, S / 2); pintarItem(g, it, tam, odd); });
+        sprites.set(k, { S, n: fazer(false), o: fazer(true) });
+      }
+      return sprites.get(k);
     }
 
-    // texto com contorno grosso (estilo do nicho: branco, borda preta)
-    function contornado(txt, x, y, px, maxW, cor) {
-      c.font = px + 'px ' + FONTE; c.letterSpacing = Math.round(px * 0.04) + 'px'; c.lineJoin = 'round'; c.lineWidth = Math.max(8, px * 0.2); c.strokeStyle = '#111';
+    // ---- FUNDO por rodada: gradiente a->b + padrao (camada maior que a tela, desliza devagar)
+    const P = Math.round(W * 0.15);
+    const fundosCache = new Map();
+    function fundoDe(tema, padrao, chave) {
+      if (fundosCache.has(chave)) return fundosCache.get(chave);
+      const LW = padrao === 'raios' ? Math.ceil(Math.hypot(W, H)) + 40 : W + 2 * P, LH = padrao === 'raios' ? LW : H + 2 * P;
+      const claro = luz(tema.a) > 0.6, tinta = claro ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.10)';
+      const rr = U.rng(semente + ':f:' + chave);
+      const img = U.camada(LW, LH, (g) => {
+        const gr = g.createLinearGradient(0, 0, 0, LH); gr.addColorStop(0, tema.a); gr.addColorStop(1, tema.b);
+        g.fillStyle = gr; g.fillRect(0, 0, LW, LH); g.fillStyle = tinta;
+        if (padrao === 'listras') { const s = P / 2; g.save(); g.translate(LW / 2, LH / 2); g.rotate((Math.PI / 4) * ang); for (let x = -LH; x < LH; x += s) g.fillRect(x, -LH, s * 0.42, 2 * LH); g.restore(); }
+        else if (padrao === 'bolinhas') { for (let y = 0; y < LH + P; y += P / 2) for (let x = (y / (P / 2)) % 2 ? P / 4 : 0; x < LW + P; x += P / 2) { g.beginPath(); g.arc(x, y, P / 10, 0, TAU); g.fill(); } }
+        else if (padrao === 'raios') { const n = 28; g.save(); g.translate(LW / 2, LH / 2); for (let k = 0; k < n; k += 2) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, LW, (k * TAU) / n, ((k + 1) * TAU) / n); g.closePath(); g.fill(); } g.restore(); }
+        else if (padrao === 'losangos') {
+          const q = P * 0.75;
+          for (let y = -q; y < LH + q; y += q / 2) for (let x = ((Math.round(y / (q / 2)) % 2) ? q / 2 : 0) - q; x < LW + q; x += q) {
+            g.beginPath(); g.moveTo(x, y - q / 2 + 3); g.lineTo(x + q / 2 - 3, y); g.lineTo(x, y + q / 2 - 3); g.lineTo(x - q / 2 + 3, y); g.closePath();
+            const lg = g.createLinearGradient(x - q / 2, y - q / 2, x + q / 2, y + q / 2); lg.addColorStop(0, 'rgba(255,255,255,0.16)'); lg.addColorStop(1, 'rgba(0,0,0,0.16)');
+            g.fillStyle = lg; g.fill();
+          }
+        } else if (padrao === 'bokeh') {
+          for (let k = 0; k < 38; k++) {
+            const x = rr() * LW, y = rr() * LH, r0 = P * (0.25 + rr() * 0.9), rg = g.createRadialGradient(x, y, 0, x, y, r0);
+            rg.addColorStop(0, 'rgba(255,255,255,' + (0.10 + rr() * 0.16) + ')'); rg.addColorStop(0.7, 'rgba(255,255,255,0.06)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+            g.fillStyle = rg; g.beginPath(); g.arc(x, y, r0, 0, TAU); g.fill();
+          }
+        } else if (padrao === 'glitter') {
+          const lg = g.createLinearGradient(0, 0, LW, LH); lg.addColorStop(0, 'rgba(255,255,255,0.18)'); lg.addColorStop(0.5, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(0,0,0,0.18)');
+          g.fillStyle = lg; g.fillRect(0, 0, LW, LH);
+          for (let k = 0; k < 900; k++) { g.fillStyle = 'rgba(255,255,255,' + (0.15 + rr() * 0.6) + ')'; const s = 1 + rr() * 3.5; g.fillRect(rr() * LW, rr() * LH, s, s); }
+        } else if (padrao === 'synthwave') {
+          const hz = LH * 0.5, sol = g.createLinearGradient(0, hz - P * 2.2, 0, hz); sol.addColorStop(0, tema.t); sol.addColorStop(1, 'rgba(255,255,255,0)');
+          g.globalAlpha = 0.35; g.fillStyle = sol; g.beginPath(); g.arc(LW / 2, hz, P * 2.2, Math.PI, 0); g.fill(); g.globalAlpha = 1;
+          g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 3;
+          for (let k = -14; k <= 14; k++) { g.beginPath(); g.moveTo(LW / 2 + k * P * 0.18, hz); g.lineTo(LW / 2 + k * P * 2.4, LH); g.stroke(); }
+        }
+        const v = g.createRadialGradient(LW / 2, LH * 0.48, H * 0.25, LW / 2, LH * 0.5, H * 0.8); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.32)');
+        g.fillStyle = v; g.fillRect(0, 0, LW, LH);
+      });
+      const out = { img, LW, LH, padrao };
+      if (fundosCache.size > 3) fundosCache.delete(fundosCache.keys().next().value);
+      fundosCache.set(chave, out);
+      return out;
+    }
+    function desenharFundo(tema, padrao, chave, t) {
+      const f = fundoDe(tema, padrao, chave);
+      if (f.padrao === 'raios') { c.save(); c.translate(CX, H * 0.5); c.rotate(t * 0.08 * ang); c.drawImage(f.img, -f.LW / 2, -f.LH / 2); c.restore(); return; }
+      if (f.padrao === 'synthwave') {
+        c.drawImage(f.img, -P, -P);
+        const hz = H * 0.5, fase = (t * 0.9) % 1;
+        c.save(); c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 3;
+        for (let k = 0; k < 12; k++) { const z = (k + fase) / 12, y = hz + (H + P - hz) * z * z; c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+        c.restore(); return;
+      }
+      const periodico = f.padrao === 'listras' || f.padrao === 'bolinhas' || f.padrao === 'losangos';
+      const d = periodico ? (t * vel) % (P / 2) : (P / 2) * Math.sin(t * 0.5);
+      c.drawImage(f.img, -P + (periodico ? 0 : d * 0.4), -P + (ang > 0 ? d : -d) + (periodico ? 0 : P / 2));
+    }
+
+    // ---- TITULO (y 3-11%), rotulo pequeno acima, barra de tempo (y ~11,8%)
+    function contornado(txt, x, y, px, maxW, cor, borda) {
+      c.font = fonte(px); c.lineJoin = 'round'; c.lineWidth = Math.max(8, px * 0.2); c.strokeStyle = borda || '#111';
       c.strokeText(txt, x, y, maxW); c.fillStyle = cor || '#FFF'; c.fillText(txt, x, y, maxW);
     }
-    function legenda(txt, desde, t) {
+    function titulo(txt, tema, rot, maxW) {
       if (!txt) return;
-      const pop = U.mola(t - desde, 12);
-      if (pop <= 0) return;
-      c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '78px ' + FONTE;
-      const lay = U.textoAjustado(c, txt.toUpperCase(), 860, 190, 46);
-      const px = lay.px, lh = px * 1.12, y0 = 225 - ((lay.linhas.length - 1) * lh) / 2;
-      c.translate(CX, 225); c.scale(0.8 + 0.2 * pop, 0.8 + 0.2 * pop); c.translate(-CX, -225); c.globalAlpha = U.clamp(pop * 1.5, 0, 1);
-      lay.linhas.forEach((l, k) => contornado(l, CX, y0 + k * lh, px, 900));
-      c.restore();
-    }
-    function placar(i, nv, t, local) {
-      // badge "2/4" + rotulo do nivel; barrinhas de progresso embaixo (R1)
-      c.save(); c.textBaseline = 'middle'; c.textAlign = 'left';
-      const y = 405, bx = GX0;
-      c.font = '50px ' + FONTE; const tb = (i + 1) + '/' + N, wb = c.measureText(tb).width + 40;
-      U.rr(c, bx, y - 36, wb, 72, 36); c.fillStyle = '#111'; c.fill(); c.fillStyle = '#FFF'; c.fillText(tb, bx + 20, y + 3);
-      c.font = '70px ' + FONTE; const maxR = GX1 - 190 - (bx + wb + 22);
-      contornado(nv.rotulo, bx + wb + 22, y + 4, 70, maxR, '#FFF');
-      // barrinhas: feitas = escuras com tique, atual = branca, futuras = vazadas
-      const bw = (GX1 - GX0 - (N - 1) * 10) / N, by = y + 52;
-      for (let k = 0; k < N; k++) {
-        const x = GX0 + k * (bw + 10); U.rr(c, x, by, bw, 12, 6);
-        if (k < i) { c.fillStyle = '#111'; c.fill(); }
-        else if (k === i) { c.fillStyle = 'rgba(17,17,17,0.25)'; c.fill(); const dur = nv._dur; const p = U.clamp(local / Math.max(0.1, dur - REVELA), 0, 1);
-          U.rr(c, x, by, Math.max(12, bw * p), 12, 6); c.fillStyle = '#111'; c.fill(); }
-        else { c.fillStyle = 'rgba(255,255,255,0.55)'; c.fill(); }
+      c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
+      const temRot = !!rot;
+      const yC = temRot ? H * 0.087 : H * 0.068, alt = temRot ? H * 0.062 : H * 0.085;
+      c.font = fonte(Math.round(W * 0.09));
+      const lay = U.textoAjustado(c, String(txt).toUpperCase(), maxW || W * 0.9, alt * 1.35, 40);
+      const lh = lay.px * 1.02, y0 = yC - ((lay.linhas.length - 1) * lh) / 2 + lay.px * 0.04;
+      lay.linhas.forEach((l, k) => contornado(l, CX, y0 + k * lh, lay.px, maxW || W * 0.9, tema.t, tema.k));
+      if (temRot) {
+        c.font = fonte(Math.round(W * 0.034)); const w = c.measureText(rot).width + W * 0.05, h = W * 0.05, yR = H * 0.034;
+        U.rr(c, CX - w / 2, yR - h / 2, w, h, h / 2); c.fillStyle = tema.k; c.fill();
+        c.fillStyle = tema.t; c.fillText(rot, CX, yR + 2);
       }
       c.restore();
     }
-    function cronometro(resta, total) {
-      // anel que esvazia + numero; vermelho e tremendo nos 2 ultimos segundos (R1)
-      const seg = Math.ceil(resta), urg = seg <= 2, pulso = 1 + 0.12 * Math.max(0, 1 - (resta % 1) * 4);
-      const tre = urg ? Math.sin(resta * 60) * 4 : 0;
-      c.save(); c.translate(GX1 - 70 + tre, 405); c.scale(pulso, pulso);
-      c.beginPath(); c.arc(0, 0, 64, 0, TAU); c.fillStyle = urg ? '#E2373C' : '#111'; c.fill();
-      c.lineWidth = 10; c.lineCap = 'round'; c.strokeStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.arc(0, 0, 50, 0, TAU); c.stroke();
-      c.strokeStyle = '#FFF'; c.beginPath(); c.arc(0, 0, 50, -Math.PI / 2, -Math.PI / 2 + TAU * U.clamp(resta / Math.max(0.1, total), 0, 1)); c.stroke();
-      c.font = '64px ' + FONTE; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#FFF'; c.fillText(String(seg), 0, 5);
+    function barraTempo(frac, urg, tema) {
+      const x0 = W * 0.1, bw = W * 0.8, y = H * 0.118, h = Math.round(H * 0.008);
+      c.save();
+      U.rr(c, x0, y - h / 2, bw, h, h / 2); c.fillStyle = 'rgba(0,0,0,0.35)'; c.fill();
+      if (frac > 0) { U.rr(c, x0, y - h / 2, Math.max(h, bw * frac), h, h / 2); c.fillStyle = urg ? '#FF2D2D' : tema.t; c.fill(); }
       c.restore();
     }
-    function revelar(nv, depois) {
-      // 14/11 (dono: "elimine o zoom -- quando a diferenca e' tamanho e voce da zoom, mata a diferenca e a pessoa nao entende
-      // por que nao achou"): era o diferente AMPLIADO 2,2x+. Agora nada muda de tamanho: dois holofotes NO LUGAR, o
-      // diferente (anel vermelho) e um vizinho normal (anel branco), lado a lado na mesma escala -- da' para comparar.
-      const p = nv.pos[nv.alvo], q = U.mola(depois, 9), raio = Math.max(nv.cw, nv.ch) * 0.78;
-      const col = nv.col, viz = (nv.alvo % col) < col - 1 ? nv.alvo + 1 : nv.alvo - 1, pv = nv.pos[Math.max(0, Math.min(nv.pos.length - 1, viz))];
-      const ent = U.saida(U.clamp(depois / 0.25, 0, 1)), rv = raio * U.clamp((depois - 0.35) / 0.25, 0, 1);
-      c.save();
-      c.beginPath(); U.rr(c, GX0, GY0, GX1 - GX0, GY1 - GY0, 34);
-      c.moveTo(p.x + raio * q, p.y); c.arc(p.x, p.y, Math.max(1, raio * q), 0, TAU, true);
-      c.fillStyle = 'rgba(17,17,27,' + (0.66 * ent) + ')'; c.fill('evenodd');
-      const pul = 1 + 0.05 * Math.sin(depois * 14);
-      c.lineWidth = 12; c.strokeStyle = '#E2373C'; c.beginPath(); c.arc(p.x, p.y, Math.max(1, raio * q * pul), 0, TAU); c.stroke();
+    function anelTempo(frac, urg, tema, numero) {
+      const r = W * 0.04, x = W - W * 0.035 - r, y = H * 0.04 + r * 0.2;
+      c.save(); c.translate(x, y);
+      c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fillStyle = 'rgba(0,0,0,0.55)'; c.fill();
+      c.lineWidth = r * 0.2; c.lineCap = 'round'; c.strokeStyle = urg ? '#FF2D2D' : tema.t;
+      c.beginPath(); c.arc(0, 0, r * 0.78, -Math.PI / 2, -Math.PI / 2 + TAU * frac); c.stroke();
+      if (numero != null) { c.font = fonte(Math.round(r * 1.05)); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#FFF'; c.fillText(String(numero), 0, r * 0.06); }
       c.restore();
     }
 
-    // ---- ENCERRAMENTO (T503, 13/11, ordem do dono): o canal tem a maior retencao da casa e poucos likes,
-    // comentarios e inscritos. Os ultimos `spec.cta_s` segundos (montar_web.py: CTA_QUIZ_S) viram uma tela de
-    // conversao: placar nos comentarios (botoes 0..N -- responder e' digitar um numero), like e inscrever
-    // (o botao e' "apertado" e vira INSCRITO). Sem `cta_s` (spec antigo) nada muda.
-    const CTA = num(spec.cta_s, 0, 6, 0);
-    function coracao(x, y, r, cor) {
-      c.save(); c.translate(x, y); c.scale(r, r); c.beginPath(); c.moveTo(0, 0.85); c.bezierCurveTo(-1.2, 0, -0.75, -1, 0, -0.4);
-      c.bezierCurveTo(0.75, -1, 1.2, 0, 0, 0.85); c.fillStyle = cor; c.fill(); c.restore();
+    // ---- CARTAO + ITENS + REVELACAO
+    function fundoCartao(x, y, w, h, tema) {
+      if (layout === 'nenhum') return;
+      c.save(); c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = 36; c.shadowOffsetY = 14;
+      U.rr(c, x, y, w, h, W * 0.035); c.fillStyle = layout === 'escuro' ? '#1D1E2C' : '#FFFFFF'; c.fill(); c.restore();
+      c.save(); c.lineWidth = Math.round(W * 0.007); c.strokeStyle = layout === 'escuro' ? tema.t : '#111111';
+      U.rr(c, x, y, w, h, W * 0.035); c.stroke(); c.restore();
     }
-    function sino(x, y, r) {
-      c.save(); c.translate(x, y); c.scale(r, r); c.fillStyle = '#FFF'; c.beginPath(); c.moveTo(-0.7, 0.45); c.quadraticCurveTo(-0.6, 0.3, -0.6, -0.1);
-      c.quadraticCurveTo(-0.6, -0.75, 0, -0.78); c.quadraticCurveTo(0.6, -0.75, 0.6, -0.1); c.quadraticCurveTo(0.6, 0.3, 0.7, 0.45); c.closePath(); c.fill();
-      c.beginPath(); c.arc(0, 0.6, 0.18, 0, TAU); c.fill(); c.restore();
+    function itens(lista, sp, alvo, tam, t) {
+      for (let k = 0; k < lista.length; k++) {
+        const q = lista[k], odd = k === alvo;
+        /* respiracao leve e igual para todos (o diferente nao se entrega pelo movimento) */
+        const s = 1 + 0.022 * Math.sin(TAU * (t / 1.7) + q.fase);
+        const S = sp.S * s;
+        if (layout === 'nenhum') { c.save(); c.globalAlpha = 0.22; c.fillStyle = '#000'; c.beginPath(); c.ellipse(q.x, q.y + tam * 0.46, tam * 0.34, tam * 0.07, 0, 0, TAU); c.fill(); c.restore(); }
+        c.drawImage(odd ? sp.o : sp.n, q.x - S / 2, q.y - S / 2, S, S);
+      }
     }
-    function botao(x, y, w, h, fundo, borda) {
-      U.rr(c, x - w / 2, y - h / 2, w, h, h / 2); c.fillStyle = fundo; c.fill(); if (borda) { c.lineWidth = 6; c.strokeStyle = borda; c.stroke(); }
+    function escurecer(x, y, w, h, furos, raio, k) {
+      if (k <= 0) return;
+      c.save(); c.beginPath();
+      if (layout === 'nenhum') c.rect(0, 0, W, H); else U.rr(c, x, y, w, h, W * 0.035);
+      for (const f of furos) { c.moveTo(f.x + raio, f.y); c.arc(f.x, f.y, raio, 0, TAU, true); }
+      c.fillStyle = 'rgba(0,0,0,' + (0.4 * k) + ')'; c.fill('evenodd'); c.restore();
     }
-    function encerramento(u, nv) {
-      const T = F.cta;
-      c.save(); c.globalAlpha = U.clamp(u / 0.25, 0, 1) * 0.72; c.fillStyle = '#11111B'; c.fillRect(0, 300, W, H - 300); c.restore();
-      const pop = (k) => U.clamp(U.mola(u - 0.1 - 0.35 * k, 11), 0, 1.2);
+    function circuloMao(x, y, raio, k, semK, lw) {
+      if (k <= 0) return;
+      const rr = U.rng(semente + ':c:' + semK), a0 = -Math.PI * (0.5 + rr() * 0.4), wob = [rr() * TAU, rr() * TAU];
+      const traco = () => {
+        c.beginPath(); const n = 64, fim = k * 1.12;
+        for (let j = 0; j <= n * fim; j++) {
+          const u = j / n, a = a0 + u * TAU, w = 1 + 0.05 * Math.sin(u * 7 + wob[0]) + 0.04 * Math.sin(u * 3 + wob[1]) + 0.06 * u;
+          c.lineTo(x + Math.cos(a) * raio * w, y + Math.sin(a) * raio * 0.95 * w);
+        }
+        c.stroke();
+      };
+      c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+      c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = lw + 7; traco();
+      c.strokeStyle = '#E8141B'; c.lineWidth = lw; traco();
+      c.restore();
+    }
+    function etiquetaLinhaCol(nv, k) {
+      if (k <= 0) return;
+      const q = nv.pos[nv.alvo], txt = T.linha + ' ' + (q.b + 1) + ' · ' + T.coluna + ' ' + (q.a + 1);
+      c.save(); c.globalAlpha = U.clamp(k, 0, 1); c.font = fonte(Math.round(W * 0.042)); c.textAlign = 'center'; c.textBaseline = 'middle';
+      const w = c.measureText(txt).width + W * 0.06, h = W * 0.07, y = Math.max(GY0 + h / 2, nv.cy0) ;
+      U.rr(c, CX - w / 2, y - h / 2, w, h, h / 2); c.fillStyle = '#E8141B'; c.fill(); c.lineWidth = 5; c.strokeStyle = '#FFF'; c.stroke();
+      c.fillStyle = '#FFF'; c.fillText(txt, CX, y + 2);
+      c.restore();
+    }
+
+    function quadroRodada(t) {
+      const fase = U.cenaEm({ cenas }, t), cn = fase.c, i = fase.i, local = fase.local, nv = rodadas[i];
+      const ultimo = i === N - 1;
+      const dur = Math.max(1.2, cn.fim - cn.ini - (ultimo ? FIM : 0));
+      const busca = Math.max(0.6, dur - REVELA), resta = busca - local, rev = local - busca;
+      desenharFundo(nv.tema, nv.padrao, 'r' + i, t);
+      fundoCartao(nv.cx0, nv.cy0, nv.cw, nv.ch, nv.tema);
+      itens(nv.pos, spritesDe('r' + i, nv, nv.tam), nv.alvo, nv.tam, t);
+      if (rev >= 0) {
+        const q = nv.pos[nv.alvo];
+        escurecer(nv.cx0, nv.cy0, nv.cw, nv.ch, [q], nv.cel * 0.5, U.clamp(rev / 0.12, 0, 1));
+        circuloMao(q.x, q.y, nv.cel * 0.56, U.clamp((rev - 0.04) / 0.35, 0, 1), i, Math.max(11, Math.round(W * 0.011)));
+        if (linhaCol) etiquetaLinhaCol(nv, U.clamp((rev - 0.2) / 0.12, 0, 1));
+      }
+      titulo(nv.titulo, nv.tema, nv.rotulo, timerTipo === 'anel' ? W * 0.78 : W * 0.9);
+      const frac = U.clamp(resta / busca, 0, 1), urg = resta > 0 && resta <= 1.0;
+      if (timerTipo === 'barra') barraTempo(frac, urg, nv.tema); else anelTempo(frac, urg, nv.tema, null);
+    }
+
+    function quadroBoard(t) {
+      const cn = cenas[0], local = t - cn.ini, dur = Math.max(1.5, cn.fim - cn.ini);
+      const busca = REVELAR_FINAL ? Math.max(1, dur - REVELA) : dur, resta = busca - local, rev = local - busca;
+      const b = board;
+      desenharFundo(b.tema, b.padrao, 'b', t);
+      fundoCartao(b.cx0, b.cy0, b.cw0, b.ch0, b.tema);
+      b.faixas.forEach((fx) => {
+        if (layout !== 'nenhum' && fx.f % 2 === 1) { c.save(); c.fillStyle = layout === 'escuro' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)'; c.fillRect(fx.x0, fx.y0, fx.w, fx.h); c.restore(); }
+        itens(fx.pos, spritesDe('b' + fx.f, fx, b.tam), fx.alvo, b.tam, t);
+      });
+      if (REVELAR_FINAL && rev >= 0) {
+        const qs = b.faixas.map((fx) => fx.pos[fx.alvo]);
+        escurecer(b.cx0, b.cy0, b.cw0, b.ch0, qs, b.cel * 0.55, U.clamp(rev / 0.12, 0, 1));
+        qs.forEach((q, f) => circuloMao(q.x, q.y, b.cel * 0.62, U.clamp((rev - 0.04 - f * 0.06) / 0.3, 0, 1), 'b' + f, Math.max(9, Math.round(W * 0.009))));
+      }
+      cabecalhoBoard(b);
+      const frac = U.clamp(resta / busca, 0, 1);
+      if (resta > 0) anelTempo(frac, resta <= 1.0, b.tema, Math.max(1, Math.ceil(resta)));
+      else anelTempo(0, false, b.tema, null);
+    }
+    function cabecalhoBoard(b) {
       c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
-      // 1) placar: titulo + botoes 0..N
-      let p = pop(0);
-      if (p > 0) {
-        c.save(); c.translate(CX, 640); c.scale(p, p); c.translate(-CX, -640);
-        contornado(T.placar.toUpperCase(), CX, 560, 74, 880, '#FFF');
-        const n = N + 1, bw = Math.min(150, (GX1 - GX0 - 20 * (n - 1)) / n), x0 = CX - ((n - 1) * (bw + 20)) / 2;
-        for (let k = 0; k < n; k++) {
-          const x = x0 + k * (bw + 20), destaque = k === N, pulso = 1;   // 14/11: so' as setas pulsam
-          c.save(); c.translate(x, 700); c.scale(pulso, pulso);
-          c.beginPath(); c.arc(0, 0, bw / 2, 0, TAU); c.fillStyle = destaque ? '#FFD23F' : '#FFF'; c.fill(); c.lineWidth = 6; c.strokeStyle = '#111'; c.stroke();
-          c.font = Math.round(bw * 0.55) + 'px ' + FONTE; c.fillStyle = '#111'; c.fillText(String(k), 0, 4); c.restore();
-        }
-        // seta para baixo: "responde ai"
-        const dy = 10 * Math.sin(u * 8);
-        c.beginPath(); c.moveTo(CX - 34, 800 + dy); c.lineTo(CX + 34, 800 + dy); c.lineTo(CX, 850 + dy); c.closePath(); c.fillStyle = '#FFF'; c.fill();
-        c.restore();
-      }
-      // 2) like
-      p = pop(1);
-      if (p > 0) {
-        c.save(); c.translate(CX, 990); c.scale(p, p); c.translate(-CX, -990);
-        botao(CX, 990, 760, 130, '#FFF', '#111');
-        coracao(CX - 300, 994, 46 * (1 + 0.12 * Math.max(0, Math.sin(u * 7))), '#E2373C');
-        c.font = '60px ' + FONTE; c.fillStyle = '#111'; c.textAlign = 'left'; c.fillText(T.like.replace(/N/g, String(N)).toUpperCase(), CX - 240, 996, 560);
-        c.restore();
-      }
-      // 3) inscrever: o botao e' "apertado" 0,7 s depois de aparecer e vira INSCRITO
-      p = pop(2);
-      if (p > 0) {
-        const aperto = u - 0.8 - 0.7, apertado = aperto > 0, s = apertado && aperto < 0.18 ? 0.92 : 1;
-        c.save(); c.translate(CX, 1180); c.scale(p * s, p * s); c.translate(-CX, -1180);
-        botao(CX, 1180, 760, 140, apertado ? '#3A3A44' : '#E2373C', '#111');
-        sino(CX - 290, 1180, 44);
-        c.font = '66px ' + FONTE; c.fillStyle = '#FFF'; c.textAlign = 'left';
-        c.fillText((apertado ? T.inscrito : T.inscr).toUpperCase(), CX - 230, 1184, 540);
-        c.restore();
-        { const dx = 18 * Math.abs(Math.sin(u * 6)); c.save(); c.fillStyle = '#FFD23F'; c.strokeStyle = '#111'; c.lineWidth = 6;
-          [[935 + dx, 990], [935 + dx, 1180]].forEach(([x, y]) => { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 70, y - 40); c.lineTo(x + 70, y + 40); c.closePath(); c.fill(); c.stroke(); }); c.restore(); }
-        c.save(); c.textAlign = 'center'; contornado(T.sub.toUpperCase(), CX, 1310, 52, 860, '#FFF');
-        // 14/11: o @ do canal no encerramento (spec.perfil), quicando -- o nome que a pessoa procura depois
-        if (spec.perfil) { c.save(); c.translate(CX, 1420); U.rr(c, -300, -52, 600, 104, 52); c.fillStyle = '#FFD23F'; c.fill();
-          c.lineWidth = 6; c.strokeStyle = '#111'; c.stroke(); c.font = '62px ' + FONTE; c.fillStyle = '#111'; c.textAlign = 'center'; c.fillText(String(spec.perfil).slice(0, 22), 0, 4, 560); c.restore(); }
-        c.restore();
-        // dedo que aperta (um circulo branco com sombra, como o toque na tela)
-        if (u > 0.8 + 0.35 && u < 0.8 + 1.4) {
-          const k = U.clamp((u - 1.15) / 0.35, 0, 1), x = CX + 260 + (1 - U.saida(k)) * 160, y = 1200 + (1 - U.saida(k)) * 180;
-          c.save(); c.globalAlpha = 0.9; c.beginPath(); c.arc(x, y, apertado && aperto < 0.25 ? 30 : 38, 0, TAU); c.fillStyle = '#FFF'; c.fill();
-          c.lineWidth = 6; c.strokeStyle = '#111'; c.stroke(); c.restore();
-        }
+      const yC = H * 0.085, maxW = W * 0.78, xC = CX - W * 0.05;
+      if (b.variante === 'primo') {
+        const px = Math.round(W * 0.085), em = Math.round(W * 0.085);
+        c.font = fonte(px); const wTxt = c.measureText(T.board).width;
+        const alvos = b.faixas.map((fx) => fx.dif), wEm = em * 1.12;
+        const total = wTxt + W * 0.03 + wEm * (alvos.length + 2);
+        const esc = Math.min(1, maxW / total);
+        c.translate(xC, yC); c.scale(esc, esc);
+        let x = -total / 2;
+        c.textAlign = 'left'; contornado(T.board, x, 0, px, wTxt + 4, b.tema.t, b.tema.k); x += wTxt + W * 0.03;
+        const seq = ['👉'].concat(alvos, ['👈']);
+        seq.forEach((ch) => {
+          c.save(); c.translate(x + wEm / 2, 0);
+          if (EMOJI) pintarEmoji(c, ch, em, null);
+          c.restore(); x += wEm;
+        });
+      } else {
+        contornado(b.variante === 'espelhado' ? T.virados : T.cores3, xC, yC, Math.round(W * 0.075), maxW, b.tema.t, b.tema.k);
       }
       c.restore();
     }
 
     function quadro(t) {
-      const fase = U.cenaEm(spec, t), cn = fase.c, i = fase.i, local = fase.local, nv = niveis[i];
-      const ultimoNivel = i === N - 1, cta = ultimoNivel ? CTA : 0;
-      // o jogo do ultimo nivel acaba `cta` s antes da cena: o resto e' o encerramento
-      const dur = Math.max(2, cn.fim - cn.ini - cta), resta = dur - REVELA - local;
-      nv._dur = dur;
-      const L = camadasDe(i);
-      c.drawImage(L.fundo, 0, 0);
-      // entrada do nivel: o 1o ja' esta' no quadro 0 (o feed decide nele); os outros sobem com mola (R1)
-      const ent = i === 0 ? U.saida(U.clamp((local + 0.25) / 0.35, 0, 1)) : U.clamp(U.mola(local + 0.04, 11), 0, 1.2);
-      c.save();
-      if (ent < 0.999 || ent > 1.001) {
-        const s = 0.9 + 0.1 * ent; c.translate(CX, (GY0 + GY1) / 2 + (1 - ent) * 120); c.scale(s, s); c.translate(-CX, -(GY0 + GY1) / 2);
-        c.globalAlpha = U.clamp(ent, 0, 1);
-      }
-      c.drawImage(L.cartao, 0, 0);
-      c.restore();
-      if (resta <= 0) revelar(nv, -resta);
-      placar(i, nv, t, local);
-      if (resta > 0) cronometro(resta, dur - REVELA);
-      // legenda do alto: depois do cartaz do titulo (2,2 s) no 1o nivel; desde o inicio nos outros
-      const tituloAte = TITULO_ATE, ultimo = i === N - 1;
-      if (resta <= 0) legenda(ultimo ? legendaFim() : F.achou, cn.ini + dur - REVELA, t);
-      // (nivel 1 curto: se sobram < 0,8 s entre o cartaz e a revelacao, a frase de abertura nem pisca -- fica so' o cartaz)
-      else if (!(i === 0 && spec.titulo && (t < tituloAte || curto0))) legenda(legendaNivel(i), i === 0 && spec.titulo ? tituloAte : cn.ini, t);
-      // lampejo branco na troca de nivel (corte com batida)
-      if (i > 0 && local < 0.14) { c.save(); c.globalAlpha = 0.45 * (1 - local / 0.14); c.fillStyle = '#FFF'; c.fillRect(0, 0, W, H); c.restore(); }
-      if (cta && local >= dur) encerramento(local - dur, nv);
-      // 14/11 (dados: 60% saem no 1o segundo -- o pior "fica" da casa): GANCHO no primeiro 1,6 s -- selo de desafio
-      // pulsando sobre a grade (mostra a aposta antes do primeiro swipe) e a grade entra com soco de zoom
-      if (t < 1.6) {
-        const lg = /^es/i.test(spec.idioma || '') ? ['SOLO EL 1%', 'LO ENCUENTRA'] : /^pt/i.test(spec.idioma || '') ? ['SÓ 1%', 'ACHA'] : ['ONLY 1%', 'CAN FIND IT'];
-        const ent = U.mola(t, 11), sai = U.clamp((t - 1.3) / 0.3, 0, 1), pulso = 1 + 0.05 * Math.sin(t * 14);
-        c.save(); c.globalAlpha = 1 - sai; c.translate(W / 2, 960); c.rotate(-0.06); c.scale(ent * pulso, ent * pulso);
-        c.font = '130px ' + FONTE; c.textAlign = 'center'; c.textBaseline = 'middle';
-        const w = Math.max(c.measureText(lg[0]).width, c.measureText(lg[1]).width) + 110;
-        U.rr(c, -w / 2, -170, w, 340, 50); c.fillStyle = '#E8473C'; c.fill(); c.lineWidth = 12; c.strokeStyle = '#FFF'; c.stroke();
-        c.fillStyle = '#FFF'; c.fillText(lg[0], 0, -62); c.font = '96px ' + FONTE; c.fillText(lg[1], 0, 70); c.restore();
-      }
-      U.cartaz(c, spec, t, { fonte: '84px ' + FONTE, y: 100, altura_max: 240, fundo: '#111', borda: '#FFF', cor: '#FFF', altura_linha: 100, dur: 2.2 });
+      if (BOARD) quadroBoard(t); else quadroRodada(t);
     }
-    return { quadro };
+
+    // palco.html espera `pronto`: carrega a fonte de emoji SO' com os caracteres usados; sem ela, desenho vetorial
+    let pronto = null;
+    if (EMOJI) {
+      const usados = BOARD ? board.faixas.map((f) => (f.kind === 'emoji' ? (f.base || '') + (f.dif || '') : '')).join('') + '👉👈'
+        : rodadas.filter((n) => n.kind === 'emoji').map((n) => n.base + (n.dif || '')).join('');
+      if (usados) {
+        pronto = Promise.race([document.fonts.load('100px ' + FONTE_EMOJI, usados), new Promise((r) => setTimeout(r, 20000))])
+          .then(() => { if (!document.fonts.check('100px ' + FONTE_EMOJI, usados)) throw new Error('sem fonte de emoji'); })
+          .catch((e) => { console.log('[quiz] ' + e + ' -- desenho vetorial'); EMOJI = false; montar(false); sprites.clear(); });
+      }
+    }
+    const info = () => ({ molde: BOARD ? 'board' : 'rodadas', emoji: EMOJI, fonte: nomeFonte, layout, timer: timerTipo, linha_col: linhaCol,
+      rotulos: rotulosDe ? String(rotulosDe) : null,
+      rodadas: BOARD ? null : rodadas.map((n) => ({ mec: n.mec, tema: n.tema.n, padrao: n.padrao, grade: [n.col, n.lin], cel: n.cel, base: n.base, dif: n.dif, alvo: n.alvo, x: Math.round(n.pos[n.alvo].x), y: Math.round(n.pos[n.alvo].y), titulo: n.titulo, rotulo: n.rotulo })),
+      board: BOARD ? { variante: board.variante, tema: board.tema.n, padrao: board.padrao, tam: board.tam, alvos: board.faixas.map((f) => ({ base: f.base, dif: f.dif, x: Math.round(f.pos[f.alvo].x), y: Math.round(f.pos[f.alvo].y) })) } : null });
+    return { quadro, pronto, info };
   }
-  MOTORES.quiz = { criar };
-  window.QUIZ_ITENS = { formas: Object.keys(FORMAS), icones: Object.keys(ICONES) };
+  MOTORES.quiz = { criar, fontes: ['40px Anton', '800 40px Montserrat', '40px "Lilita One"'] };
+  window.QUIZ_ITENS = { formas: Object.keys(FORMAS), icones: Object.keys(ICONES), mecanicas: MECANICAS, temas: TEMAS.map((t) => t.n), padroes: PADROES };
 })();

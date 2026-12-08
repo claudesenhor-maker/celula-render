@@ -21,6 +21,7 @@ USO
 voz sintetica local ou o Edge (`palito_v5`).
 """
 import argparse
+import hashlib
 import json
 import re
 import os
@@ -154,9 +155,18 @@ def camas_de_ambiente(spec, fmt=None):
 # T503 (13/11, ordem do dono): o quiz (ODD ONE OUT) tem a maior retencao da casa e poucos likes, comentarios e
 # inscritos. A ultima cena ganha CTA_QUIZ_S segundos de ENCERRAMENTO (placar nos comentarios, like, inscrever);
 # o motor desenha (`spec.cta_s`) e o cronometro/"plim" do ultimo nivel recuam o mesmo tanto.
-CTA_QUIZ_S = 2.6
-# 14/11 (dono: "aumente o tempo de 2 a 3 s por secao"): +2,5 s em cada nivel
-PISO_QUIZ_S = (8.5, 9.5, 10.5, 11.5)
+# 08/12/2026 (frente odd-mini, quiz v4): o piso de 14/11 (8,5/9,5/10,5/11,5 s por nivel + 2,6 s de CTA) deixava TODO
+# video com 42,6 s e derrubou o % assistido (82% nos <=25 s x 62% nos de 42,6 s). Formato novo (SiS GAMING):
+# 3 rodadas de 3,5/4,0/4,5 s (busca + REVELA_QUIZ_S), FIM_QUIZ_S de respiro com o ultimo circulo, SEM encerramento.
+# Molde "board" (spec.molde): 1 cena de BOARD_QUIZ_S. O `dur_s` do roteiro (4-9 s) e' ignorado; spec.tempos_s
+# (lista) troca os tempos por rodada. Mais de RODADAS_QUIZ_MAX cenas (spec antigo com 4-5) sao cortadas.
+CTA_QUIZ_S = 0.0
+PISO_QUIZ_S = (3.5, 4.0, 4.5)
+REVELA_QUIZ_S = 0.8
+FIM_QUIZ_S = 0.6
+RODADAS_QUIZ_MAX = 3
+BOARD_QUIZ_S = 7.0
+TRILHAS_QUIZ = ("comedia_leve", "chiptune", "funk", "ragtime", "lofi", "trap", "circo")
 CPS_LEITURA = 14.0      # caracteres por segundo que alguem le no celular
 PAUSA_NARRADO = 0.22
 MIN_TROCA_S = {"escala": 3.8, "lowpoly": 3.0}    # respiro entre cenas narradas (a voz nao emenda)
@@ -405,6 +415,51 @@ def trilha_crescendo(spec, tmp, semente, genero="epico"):
         return None
 
 
+def _board_quiz(spec):
+    return str(spec.get("molde") or "").lower().startswith("board")
+
+
+def _num(v, d):
+    try:
+        return float(v) if v is not None and v != "" else d
+    except (TypeError, ValueError):
+        return d
+
+
+def _preparar_quiz(spec):
+    """quiz v4: corta as cenas (3 rodadas ou 1 board), fixa revela_s/fim_s no spec (o quiz.js le os mesmos) e tira o
+    encerramento antigo (cta_s). Devolve a lista de cenas que vale."""
+    board = _board_quiz(spec)
+    lim = 1 if board else max(1, int(_num(spec.get("rodadas_max"), RODADAS_QUIZ_MAX)))
+    spec["cenas"] = (spec.get("cenas") or [{}])[:lim]
+    spec["revela_s"] = max(0.3, min(2.5, _num(spec.get("revela_s"), 1.0 if board else REVELA_QUIZ_S)))
+    spec["fim_s"] = max(0.0, min(3.0, _num(spec.get("fim_s"), 0.0 if board else FIM_QUIZ_S)))
+    spec.pop("cta_s", None)
+    return spec["cenas"]
+
+
+def _tempo_quiz(spec, k):
+    if _board_quiz(spec):
+        return max(3.0, min(12.0, _num(spec.get("board_s"), BOARD_QUIZ_S)))
+    tempos = spec.get("tempos_s")
+    if isinstance(tempos, list) and tempos:
+        return max(2.0, min(8.0, _num(tempos[min(k, len(tempos) - 1)], PISO_QUIZ_S[-1])))
+    return PISO_QUIZ_S[min(k, len(PISO_QUIZ_S) - 1)]
+
+
+def _fim_quiz(spec):
+    """Respiro final do quiz: fim_s (v4) ou, em spec que ainda traga, cta_s (o quiz.js faz o mesmo)."""
+    return _num(spec.get("fim_s"), _num(spec.get("cta_s"), 0.0))
+
+
+def _relogio_quiz(spec, c):
+    """Instante em que a busca da cena acaba e a revelacao comeca (igual ao quiz.js)."""
+    ultima = c is spec["cenas"][-1]
+    if _board_quiz(spec) and spec.get("revelar_final") is False:
+        return c["fim"]
+    return c["fim"] - _num(spec.get("revela_s"), 1.3) - (_fim_quiz(spec) if ultima else 0.0)
+
+
 def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
     """Duracao de cada cena e, nos narrados, a voz e as palavras."""
     if spec.get("estilo") == "mergulho":
@@ -467,18 +522,19 @@ def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
             print(f"[voz] realce: atempo {min(fatores):.2f}..{max(fatores):.2f}; "
                   f"{n_pal} palavras em {t:.1f} s = {60.0 * n_pal / max(t, 0.1):.0f} palavras/min")
     else:
-        if spec.get("estilo") == "quiz" and cenas:
-            spec["cta_s"] = CTA_QUIZ_S
+        quiz = spec.get("estilo") == "quiz" and bool(cenas)
+        if quiz:
+            cenas = _preparar_quiz(spec)
         for k, c in enumerate(cenas):
             dur = float(c.get("dur_s") or 2.5)
             texto = str(c.get("texto") or "")
             if texto and (c.get("acao") == "cartela" or spec.get("estilo") == "pixel"):
                 dur = max(dur, len(texto) / CPS_LEITURA + 1.0)
-            if spec.get("estilo") == "quiz":
-                # 14/11 (dono: "no modo impossivel nao deixe um tempo tao curto, fica realmente impossivel achar em
-                # 2 segundos"): piso por nivel, contando a revelacao de 1,3 s -> 4,7 / 5,7 / 6,7 / 7,7 s de procura
-                dur = max(dur, PISO_QUIZ_S[min(k, len(PISO_QUIZ_S) - 1)])
-            if k == len(cenas) - 1 and spec.get("cta_s"):
+            if quiz:
+                dur = _tempo_quiz(spec, k)
+                if k == len(cenas) - 1:
+                    dur += _fim_quiz(spec)
+            elif k == len(cenas) - 1 and spec.get("cta_s"):
                 dur += float(spec["cta_s"])
             c["ini"], c["fim"] = round(t, 3), round(t + dur, 3)
             t = c["fim"]
@@ -525,6 +581,8 @@ def trilha_quiz(spec, tmp, semente):
         import wave
         import trilha_biblioteca as TB
         dur = float(spec["dur_s"]) + 0.5
+        if spec.get("revela_s") is not None:
+            return _trilha_quiz_v4(spec, tmp, semente, dur, np, wave, TB)
         a, _ = TB.faixa_para("lofi", semente, dur, os.path.join(tmp, "q-calma.wav"))
         b, _ = TB.faixa_para("suspense", semente, dur, os.path.join(tmp, "q-tensa.wav"))
         if not a or not b:
@@ -561,6 +619,33 @@ def trilha_quiz(spec, tmp, semente):
     except Exception as e:                                   # noqa: BLE001 -- trilha e' melhoria
         print(f"[musica] quiz: sem curva de tensao ({e})")
         return None
+
+
+def _trilha_quiz_v4(spec, tmp, semente, dur, np, wave, TB):
+    """quiz v4 (08/12/2026): UMA faixa leve e animada, genero sorteado pela semente em TRILHAS_QUIZ (7 generos x 5
+    faixas, contra o lofi->suspense igual em todo video); afunda ~5 dB na revelacao para o "plim" sobressair."""
+    h = int(hashlib.sha1(str(semente).encode("utf-8")).hexdigest()[:8], 16)
+    genero = TRILHAS_QUIZ[h % len(TRILHAS_QUIZ)]
+    a, rot = TB.faixa_para(genero, semente, dur, os.path.join(tmp, "q-trilha-v4.wav"))
+    if not a:
+        return None
+    x, sr = SFX._ler_wav(a)
+    n = int(dur * sr)
+    x = np.resize(x, n).astype(np.float32)
+    tt = np.arange(n) / float(sr)
+    g = np.ones(n, dtype=np.float32)
+    for c in spec["cenas"]:
+        r0 = _relogio_quiz(spec, c)
+        m = (tt >= r0) & (tt < min(c["fim"], r0 + 0.7))
+        g[m] = 0.55
+    k = max(1, int(0.06 * sr)); g = np.convolve(g, np.ones(k) / k, mode="same").astype(np.float32)
+    out = x * g
+    out *= 0.9 / max(1e-6, float(np.max(np.abs(out))))
+    dst = os.path.join(tmp, "q-trilha.wav")
+    with wave.open(dst, "wb") as f:
+        f.setnchannels(1); f.setsampwidth(2); f.setframerate(sr); f.writeframes((out * 32767).astype("<i2").tobytes())
+    print(f"[musica] quiz v4: {rot}")
+    return dst
 
 
 def _sons_realce(spec):
@@ -632,20 +717,19 @@ def eventos_sonoros(spec):
             ev.append({"nome": "pop", "t": c["ini"] + 0.25, "ganho": 0.6})
         # quiz: um tique por segundo do cronometro e o "plim" da resposta
         if spec.get("estilo") == "quiz":
-            ultima = c is spec["cenas"][-1]
-            fim_relogio = c["fim"] - 1.3 - (float(spec.get("cta_s") or 0) if ultima else 0)
-            # 14/11: toc de madeira macio (o clique agudo fazia gente pular); nos 3 ultimos segundos ele ACELERA para
-            # 2 por segundo e fica mais grave -- a agonia vem do ritmo, nao do volume
-            tt = c["ini"] + 0.35
-            while tt < fim_relogio:
-                tenso = fim_relogio - tt <= 3.0
-                ev.append({"nome": "tique_tenso" if tenso else "tique", "t": tt, "ganho": 0.55 if tenso else 0.5, "cadencia": True})
-                tt += 0.5 if tenso else 1.0
-            ev.append({"nome": "plim", "t": fim_relogio + 0.05, "ganho": 1.0})
-            if ultima and spec.get("cta_s"):   # encerramento: um pop por botao (placar, like, inscrever)
-                t_cta = c["fim"] - float(spec["cta_s"])
-                for j in range(3):
-                    ev.append({"nome": "pop", "t": round(t_cta + 0.1 + 0.35 * j, 3), "ganho": 0.7})
+            # quiz v4 (08/12/2026): toc de madeira (14/11) a 2 por segundo que ACELERA para 4/s no ultimo 1 s; no board
+            # 1/s (o anel conta 6..1). "plim" forte quando o circulo comeca; whoosh curto no corte seco de rodada.
+            fim_relogio = _relogio_quiz(spec, c)
+            board = _board_quiz(spec)
+            if c is not spec["cenas"][0]:
+                ev.append({"nome": "whoosh", "t": round(c["ini"], 3), "ganho": 0.45})
+            tt = c["ini"] + (1.0 if board else 0.25)
+            while tt < fim_relogio - 0.05:
+                tenso = fim_relogio - tt <= 1.0
+                ev.append({"nome": "tique_tenso" if tenso else "tique", "t": round(tt, 3), "ganho": 0.55 if tenso else 0.5, "cadencia": True})
+                tt += 1.0 if board else (0.25 if tenso else 0.5)
+            if fim_relogio < c["fim"]:
+                ev.append({"nome": "plim", "t": round(fim_relogio + 0.05, 3), "ganho": 1.0})
         # o "blip" de maquina de escrever do pixel: 1 a cada 3 letras
         if spec.get("estilo") == "pixel" and c.get("texto") and c.get("acao") != "batalha":
             for j in range(0, len(c["texto"]), 3):
