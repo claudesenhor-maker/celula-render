@@ -160,6 +160,17 @@ PISO_QUIZ_S = (8.5, 9.5, 10.5, 11.5)
 CPS_LEITURA = 14.0      # caracteres por segundo que alguem le no celular
 PAUSA_NARRADO = 0.22
 MIN_TROCA_S = {"escala": 3.8, "lowpoly": 3.0}    # respiro entre cenas narradas (a voz nao emenda)
+# 08/12 (MINI QUE PASARIA, formato "escada de astros", referencia miludiaz): fala emendada a ~170 palavras/min,
+# sem o piso de 3 s por cena e com respiro <= 0,08 s -- os planos de ~2,2 s sao cortados pelo proprio motor (lowpoly.js,
+# bloco ESCADA). So' o lowpoly com spec.formato == "escada" (ou cena com `astro`) entra aqui; o resto nao muda.
+ESCADA_TEMPO = {"wpm_alvo": 170, "respiro_s": 0.06, "atempo_min": 1.0, "atempo_max": 1.25}
+
+
+def _eh_escada(spec):
+    """O spec do MINI no formato escada (lowpoly.js `ehEscada`: formato === 'escada' ou alguma cena com `astro`)."""
+    if spec.get("estilo") != "lowpoly":
+        return False
+    return spec.get("formato") == "escada" or any(isinstance(c, dict) and c.get("astro") for c in spec.get("cenas") or [])
 
 
 def _formato(estilo, preset=None):
@@ -414,6 +425,8 @@ def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
     narrado = bool(spec.get("narrado"))
     fmt = fmt or {}
     rapido = spec.get("estilo") == "realce"
+    if _eh_escada(spec):
+        rapido, fmt = True, dict(fmt, **ESCADA_TEMPO)
     fatores = []
     if narrado:
         from palito_v5 import sintetizar, juntar_com_respiro
@@ -587,10 +600,50 @@ def _sons_realce(spec):
     return ev
 
 
+def _sons_escada(spec):
+    """08/12 (MINI escada): whoosh em cada corte de degrau e nos flashes do gancho; o numero grande entra com whoosh
+    e fecha com "plim" no MESMO tempo em que o motor desenha (lowpoly.js: 1a palavra com digito da cena; entra 0,55 s
+    antes e conta por 0,75 s)."""
+    ev, cenas, pal = [], spec["cenas"], spec.get("palavras") or []
+    n = len(cenas)
+    degraus = sum(1 for i, c in enumerate(cenas) if _papel_escada(c, i, n) != "gancho")
+    for i, c in enumerate(cenas):
+        ini, fim = float(c["ini"]), float(c["fim"])
+        papel = _papel_escada(c, i, n)
+        if papel == "gancho":
+            nf = max(1, min(4, degraus))
+            for j in range(1, nf):
+                ev.append({"nome": "whoosh", "t": round(ini + j * (fim - ini) / nf, 3), "ganho": 0.45})
+            continue
+        if i > 0:
+            ev.append({"nome": "whoosh", "t": round(ini, 3), "ganho": 0.5})
+        tem_num = c.get("numero") not in (None, "") or re.search(r"\d", str(c.get("texto") or ""))
+        if not tem_num:
+            continue
+        d = fim - ini
+        t_num = next((float(p["ini"]) - ini for p in pal if ini - 0.01 <= float(p["ini"]) < fim and re.search(r"\d", str(p.get("palavra") or ""))), d * 0.45)
+        t_num = min(max(t_num, 0.5), max(0.55, d - 0.6))
+        ev.append({"nome": "whoosh", "t": round(ini + t_num - 0.5, 3), "ganho": 0.4})
+        ev.append({"nome": "plim", "t": round(ini + t_num + 0.2, 3), "ganho": 0.6})
+    return ev
+
+
+def _papel_escada(c, i, n):
+    """O papel da cena como o motor le (lowpoly.js escadaMini): gancho na 1a sem astro, climax na ultima."""
+    if c.get("papel"):
+        return c["papel"]
+    if i == 0 and not c.get("astro"):
+        return "gancho"
+    return "climax" if i == n - 1 and n > 2 else "degrau"
+
+
 def eventos_sonoros(spec):
     if spec.get("estilo") == "realce":
         return _sons_realce(spec)
     ev = []
+    escada = _eh_escada(spec)
+    if escada:
+        ev.extend(_sons_escada(spec))
     por_acao = EFEITO_DA_ACAO.get(spec.get("estilo"), {})
     for c in spec["cenas"]:
         d = c["fim"] - c["ini"]
@@ -628,7 +681,7 @@ def eventos_sonoros(spec):
                 ev.append({"nome": "whoosh", "t": round(c["ini"] + 0.02, 3), "ganho": 0.55})          # a tela de infografico entra
             if esq.get("tipo") == "barras" and itens:
                 ev.append({"nome": "plim", "t": round(c["ini"] + 0.35 + (min(3, len(itens)) - 1) * 0.55 + 0.6, 3), "ganho": 0.55})
-        elif spec.get("estilo") == "lowpoly" and (c.get("hud") or re.search(r"\d", str(c.get("texto") or ""))):
+        elif spec.get("estilo") == "lowpoly" and not escada and (c.get("hud") or re.search(r"\d", str(c.get("texto") or ""))):
             ev.append({"nome": "pop", "t": c["ini"] + 0.25, "ganho": 0.6})
         # quiz: um tique por segundo do cronometro e o "plim" da resposta
         if spec.get("estilo") == "quiz":
