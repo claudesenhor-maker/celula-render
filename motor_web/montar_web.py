@@ -774,7 +774,8 @@ def eventos_sonoros(spec):
                 ev.append({"nome": nome, "t": round(tt, 3), "ganho": (0.55 if tenso else 0.5) * (0.6 if tique == "clique" else 1.0), "cadencia": True})
                 tt += 1.0 if board else (0.25 if tenso else 0.5)
             if fim_relogio < c["fim"]:
-                ev.append({"nome": revela_som, "t": round(fim_relogio + 0.05, 3), "ganho": 1.0})
+                # o "sino" gravado tem pico alto e cauda longa: no ganho 1,0 o limitador do master segurava o video em -16 LUFS
+                ev.append({"nome": revela_som, "t": round(fim_relogio + 0.05, 3), "ganho": {"sino": 0.45, "notificacao": 0.7}.get(revela_som, 1.0)})
                 # v5: um som por alvo extra (mesmo passo do circulo no quiz.js); contagem: um "clique" por numero
                 n = int(_num(c.get("alvos"), 1)) if not board else 1
                 if c.get("mecanica") == "contagem":
