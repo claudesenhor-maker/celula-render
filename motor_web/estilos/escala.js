@@ -856,7 +856,11 @@
               const k2 = U.saida(U.clamp((local - 1.4) / 0.4, 0, 1)); c.lineWidth = 14; c.beginPath(); c.moveTo(xb, yb); c.lineTo(xb, yb + (yt - yb) * k2); c.stroke();
               const dif = Math.abs(it.tam - pv.tam), txt = (rz > 1 ? '+' : '−') + fmtM(dif);
               c.font = '64px "Lilita One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(txt).width + 44, pop = U.mola(local - 1.5, 11);
-              const bx = U.clamp(xb - w / 2 - 26, w / 2 + 16, W - w / 2 - 16), by = U.clamp(Math.max(yb, yt) + 62, 400, H * 0.62);   /* abaixo da linha: em cima batia na etiqueta do item */
+              const bx = U.clamp(xb - w / 2 - 26, w / 2 + 16, W - w / 2 - 16);
+              let by = U.clamp(Math.max(yb, yt) + 62, 400, H * 0.62);   /* abaixo da linha: em cima batia na etiqueta do item */
+              if (spec.ritmo_v2) {   /* 16/12 (intervencao QTG r5, so' com a flag): com a camera mais perto a cota ainda cobria a etiqueta do item (amostra ivc4, HYPERION) -- desce para baixo da etiqueta */
+                for (const r of postas) { if (bx - w / 2 < r[2] + 10 && bx + w / 2 > r[0] - 10 && by - 44 < r[3] + 10 && by + 44 > r[1] - 10) by = Math.min(H * 0.64, r[3] + 58); }
+              }
               c.translate(bx, by); c.scale(pop, pop); c.shadowBlur = 0; U.rr(c, -w / 2, -44, w, 88, 24); c.fillStyle = '#FFD23F'; c.fill(); c.lineWidth = 5; c.strokeStyle = '#1B1B1B'; c.stroke(); c.fillStyle = '#1B1B1B'; c.fillText(txt, 0, 3);
             }
             c.restore();
