@@ -45,6 +45,16 @@ class RitmoV2Test(unittest.TestCase):
             self.assertAlmostEqual(novas[1]["inicio_s"], 0.7, places=2)
             self.assertAlmostEqual(novas[1]["fim_s"], 1.2, places=2)
 
+    def test_comprime_pausa_com_marcas_coladas(self):
+        """r2: o whisper estica a palavra por cima da pausa; a pausa e' achada no audio."""
+        with tempfile.TemporaryDirectory() as tmp:
+            w = os.path.join(tmp, "v.wav")
+            _wav(w, [(0.5, True), (0.6, False), (0.5, True), (0.3, False)])
+            marcas = [{"palavra": "a", "inicio_s": 0.0, "fim_s": 1.05}, {"palavra": "b", "inicio_s": 1.05, "fim_s": 1.6}]
+            novas, dur = M._comprimir_pausas(w, marcas, 1.9, 0.2)
+            self.assertAlmostEqual(dur, 1.5, places=2)
+            self.assertAlmostEqual(novas[1]["fim_s"], 1.2, places=2)
+
     def test_nao_corta_pausa_com_som(self):
         with tempfile.TemporaryDirectory() as tmp:
             w = os.path.join(tmp, "v.wav")

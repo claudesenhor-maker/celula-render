@@ -163,8 +163,8 @@ MIN_TROCA_S = {"escala": 3.8, "lowpoly": 3.0}    # respiro entre cenas narradas 
 # 16/12 (intervencao QTG, braco ee2-qtg-001): RITMO V2 -- so' no estilo escala com `spec.ritmo_v2` (a Regua liga no braco
 # teste). A queda do seg 5 vinha do piso de 3,8 s (cena 2 curta + silencio) e das pausas da voz ("Pero..."). Aqui: piso de
 # troca 1,6 s, respiro 0,12 s, pausa interna da voz no maximo 0,2 s e UM fator de atempo para o video (alvo 168 palavras/min,
-# 1,00..1,18 -- nunca desacelera). Sem a flag (e nos outros estilos) nada muda.
-RITMO_V2 = {"min_troca_s": 1.6, "respiro_s": 0.12, "pausa_max_s": 0.2, "wpm_alvo": 168, "atempo_min": 1.0, "atempo_max": 1.18}
+# 1,00..1,18 -- nunca desacelera; r2 16/12: 172 e 1,25, as amostras ficaram em 136-153 com 1,18 no teto). Sem a flag (e nos outros estilos) nada muda.
+RITMO_V2 = {"min_troca_s": 1.6, "respiro_s": 0.12, "pausa_max_s": 0.2, "wpm_alvo": 172, "atempo_min": 1.0, "atempo_max": 1.25}
 # 16/12 (intervencao QTG, estudo de audio P1 "teste B"): estilos com a masterizacao ganho linear + limitador a 192 kHz,
 # conferida no MP4 depois do AAC. Os outros estilos seguem no `_masterizar` de sempre.
 MASTER_AAC_ESTILOS = ("escala",)
@@ -289,14 +289,14 @@ def _masterizar_linear(mix, tmp, alvo):
         return None
 
 
-def _masterizar_aac(mudo, mix, saida, alvo_i=-14.0, tp_max=-1.5, voltas=4):
+def _masterizar_aac(mudo, mix, saida, alvo_i=-14.0, tp_max=-1.5, voltas=5):
     """16/12 (intervencao QTG; estudo de audio P1, "teste B"). O `_masterizar` (loudnorm linear=true, TP -2) cai sozinho
     no modo DINAMICO quando o ganho estouraria o pico e o QTG saia a -15,8 LUFS; o alimiter a 48 kHz nao via os picos
     entre amostras, que o AAC devolve. Aqui: ganho LINEAR ate' o alvo -> limitador a 192 kHz com teto -2,5 dBFS ->
     AAC -> mede o MP4 (I e true peak). Pico acima de `tp_max`: baixa so' o teto; I fora de 0,3 LU: corrige o ganho.
     Ate' `voltas` passadas. Grava `saida` e devolve (I, TP, voltas)."""
     i0, _, _ = _medir_lufs(mix)
-    g, teto, i, tp = alvo_i - i0, -2.5, None, None
+    g, teto, i, tp = alvo_i - i0, tp_max - 0.6, None, None   # r2: teto -2,1 (com -2,5 o limitador comia o ganho: -14,4 em 4 voltas)
     for volta in range(1, voltas + 1):
         filtro = (f"volume={g:.2f}dB,aresample=192000,alimiter=limit={10 ** (teto / 20.0):.4f}:attack=1:release=50:level=0,"
                   "aresample=48000")
@@ -309,39 +309,52 @@ def _masterizar_aac(mudo, mix, saida, alvo_i=-14.0, tp_max=-1.5, voltas=4):
             break
         if not ok_tp:
             teto -= (tp - tp_max) + 0.2
+        elif tp < tp_max - 0.4:
+            teto = min(tp_max - 0.3, teto + (tp_max - 0.3 - tp))
         if not ok_i:
-            g += alvo_i - i
+            g += 1.5 * (alvo_i - i)                          # o limitador devolve ~2/3 do ganho pedido
     return i, tp, volta
 
 
 def _comprimir_pausas(wav, marcas, dur, maximo=0.16, piso_db=-38.0):
-    """16/12 (ritmo v2, QTG): encurta para `maximo` cada pausa ENTRE palavras (pelas marcas) que passe disso -- o
-    Chatterbox para ~0,4-0,8 s em "Pero..." e entre frases, e era isso (mais o piso de troca) que deixava o seg 4-6
-    mudo. So' corta trecho que e' silencio de verdade (RMS abaixo de `piso_db`); o corte e' no meio da pausa, as
-    marcas seguintes andam junto. Devolve (marcas, dur). Sem marcas ou com erro, nao mexe."""
+    """16/12 (ritmo v2, QTG): encurta para `maximo` cada pausa INTERNA da voz que passe disso -- o Chatterbox para
+    ~0,3-0,8 s em "Pero..." e entre frases, e era isso (mais o piso de troca) que deixava o seg 4-6 mudo.
+    r2 (16/12, amostras ivc/ive): as marcas vem do whisper, que estica a palavra por cima da pausa (marcas coladas),
+    entao a pausa e' achada no PROPRIO audio: janelas de 5 ms com RMS abaixo do limiar (o menor entre `piso_db` e
+    p90 da fala - 28 dB, nunca abaixo de -50 dBFS). So' trecho mudo ENTRE som e som (a ponta final fica para o
+    `_acelerar`); o corte e' no meio da pausa e as marcas andam junto. Devolve (marcas, dur). Sem marcas, nao mexe."""
     import numpy as np
     if not marcas or len(marcas) < 2 or not os.path.exists(wav):
         return marcas, dur
     with wave.open(wav) as w:
         p, sr = w.getparams(), w.getframerate()
         x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2")
-    if p.nchannels != 1 or p.sampwidth != 2:
+    if p.nchannels != 1 or p.sampwidth != 2 or not len(x):
         return marcas, dur
-    cortes = []
-    for m0, m1 in zip(marcas, marcas[1:]):
-        a, b = float(m0["fim_s"]), float(m1["inicio_s"])
-        if b - a <= maximo + 0.02:
+    h = max(1, int(sr * 0.005)); nq = len(x) // h
+    if nq < 4:
+        return marcas, dur
+    q = x[:nq * h].astype(np.float32).reshape(nq, h) / 32768.0
+    db = 20 * np.log10(np.sqrt(np.mean(q ** 2, axis=1)) + 1e-9)
+    limiar = max(-50.0, min(float(piso_db), float(np.percentile(db, 90)) - 28.0))
+    mudo = db < limiar
+    cortes, i = [], 0
+    while i < nq:
+        if not mudo[i]:
+            i += 1
             continue
-        c0, c1 = a + maximo / 2.0, b - maximo / 2.0
-        seg = x[int(c0 * sr):int(c1 * sr)].astype(np.float32) / 32768.0
-        if not len(seg) or 20 * np.log10(float(np.sqrt(np.mean(seg ** 2))) + 1e-9) > piso_db:
-            continue
-        cortes.append((c0, c1))
+        j = i
+        while j < nq and mudo[j]:
+            j += 1
+        a, b = i * h / float(sr), j * h / float(sr)
+        if i > 0 and j < nq and b - a > maximo + 0.04:
+            cortes.append((a + maximo / 2.0, b - maximo / 2.0))
+        i = j
     if not cortes:
         return marcas, dur
     partes, ant = [], 0
     for c0, c1 in cortes:
-        partes.append(x[ant:int(c0 * sr)]); ant = int(c1 * sr)
+        partes.append(x[ant:int(round(c0 * sr))]); ant = int(round(c1 * sr))
     partes.append(x[ant:])
     y = np.concatenate(partes)
     with wave.open(wav, "wb") as o:
