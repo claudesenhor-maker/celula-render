@@ -672,12 +672,12 @@
     const fmtM = (v) => (v >= 1000 ? (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' km' : v >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' m' : (v * 100).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' cm');
     /* 16/12 (intervencao QTG, braco ee2-qtg-001 -- so' com spec.ritmo_v2): 2o e 3o PLANO na cena longa. Depois que o voo da
        troca assenta, um corte seco para outro enquadramento do MESMO item (do outro lado e mais alto; depois mais perto do
-       lado de ca'), e a camera segue andando devagar. As refs trocam a imagem 21-27 vezes por minuto; o QTG fazia ~14.
+       lado de ca'), e a camera segue andando devagar. r4: 1o corte em 40% da cena (>=1 s), depois a cada 1,5 s; cena >=2,4 s (r3: ivc ficou em 19-19,6 trocas/min). As refs trocam a imagem 21-27 vezes por minuto; o QTG fazia ~14.
        Nada muda sem a flag. Nao corta nos ultimos 3 s (cartao do CTA). */
     function planoRitmo(cn, local, teaser, lado) {
       if (!spec.ritmo_v2 || teaser) return null;
-      const D = cn.fim - cn.ini, t0 = Math.max(1.2, 0.45 * D), passo = 1.8, fimV = Number(spec.dur_s) || 1e9;
-      if (D < 2.6) return null;
+      const D = cn.fim - cn.ini, t0 = Math.max(1.0, 0.4 * D), passo = 1.5, fimV = Number(spec.dur_s) || 1e9;
+      if (D < 2.4) return null;
       let n = 0, tc = t0;
       for (let x = t0; x < D - 0.8 && cn.ini + x < fimV - 3.0; x += passo) { if (local >= x) { n++; tc = x; } }
       if (!n) return null;
