@@ -670,6 +670,20 @@
       });
     }
     const fmtM = (v) => (v >= 1000 ? (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' km' : v >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' m' : (v * 100).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' cm');
+    /* 16/12 (intervencao QTG, braco ee2-qtg-001 -- so' com spec.ritmo_v2): 2o e 3o PLANO na cena longa. Depois que o voo da
+       troca assenta, um corte seco para outro enquadramento do MESMO item (do outro lado e mais alto; depois mais perto do
+       lado de ca'), e a camera segue andando devagar. As refs trocam a imagem 21-27 vezes por minuto; o QTG fazia ~14.
+       Nada muda sem a flag. Nao corta nos ultimos 3 s (cartao do CTA). */
+    function planoRitmo(cn, local, teaser, lado) {
+      if (!spec.ritmo_v2 || teaser) return null;
+      const D = cn.fim - cn.ini, t0 = Math.max(1.2, 0.45 * D), passo = 1.8, fimV = Number(spec.dur_s) || 1e9;
+      if (D < 2.6) return null;
+      let n = 0, tc = t0;
+      for (let x = t0; x < D - 0.8 && cn.ini + x < fimV - 3.0; x += passo) { if (local >= x) { n++; tc = x; } }
+      if (!n) return null;
+      const u = U.clamp((local - tc) / passo, 0, 1);
+      return n % 2 ? { ang: -lado * 0.5, dElev: 0.18, kd: 1.05 - 0.06 * u } : { ang: lado * 0.62, dElev: -0.04, kd: 0.95 - 0.05 * u };
+    }
     function quadro(t) {
       const { c: cn, i, k, local } = U.cenaEm(spec, t), a = idxAlvo(cn, i), ant = i > 0 ? idxAlvo(spec.cenas[i - 1], i - 1) : a;
       // 14/11 (dados: perde gente no comeco): GANCHO -- o video abre 0,6 s no MAIOR item, escondido atras de um "?" gigante,
@@ -709,7 +723,9 @@
       // v2 05/11: item chato e largo (avião, pista, zona) visto do chão vira uma linha;
       // a câmera sobe em ângulo proporcional a largura/altura e mostra a ÁREA.
       const elevDe = (j) => { const it = itens[j]; if (!it) return 0; const r = it.larg / Math.max(1e-6, it.alt); return U.clamp((Math.log(r) - 1.2) / 2.4, 0, 0.75); };
-      const elev = U.clamp(0.17 + U.lerp(elevDe(ant), elevDe(a), q) + 0.32 * voo * U.clamp(salto / 1.5, 0.35, 1), 0, 0.9);
+      let elev = U.clamp(0.17 + U.lerp(elevDe(ant), elevDe(a), q) + 0.32 * voo * U.clamp(salto / 1.5, 0.35, 1), 0, 0.9);
+      const pv2 = planoRitmo(cn, local, teaser, lado);
+      if (pv2) { d *= pv2.kd; ang = pv2.ang + 0.05 * Math.sin(local * 0.9); elev = U.clamp(elev + pv2.dElev, 0.1, 0.9); }
       if (elev > 0.01) { miraY = U.lerp(miraY, 0, U.clamp(elev / 0.4, 0, 1)); }
       cam.position.set(cx + Math.sin(ang) * d * Math.cos(elev) + Math.sin(t * 61) * treme * d, cy * 0.55 + d * Math.sin(elev) + Math.cos(t * 53) * treme * d, Math.cos(ang) * d * Math.cos(elev));
       horizonte.position.set(cam.position.x, 0, cam.position.z); horizonte.scale.setScalar(d);
