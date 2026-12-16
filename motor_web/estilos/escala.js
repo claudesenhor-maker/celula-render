@@ -652,13 +652,14 @@
       rg.cabeca.rotation.set(o.pitch + 0.1 * o.susto, o.yaw * (1 - o.acena), 0);
       rg.boca.scale.set(U.lerp(0.011, 0.03, o.boca), U.lerp(0.045, 0.03, o.boca), 0.012);
       // braco do lado do item: repouso / aponta / mao na testa / susto / aceno; o outro: repouso / susto
+      /* 16/12 (intervencao QTG r6): na troca de cena `mistura` interpola tambem o indice `a` (ex.: 2,5) e itens[2,5] nao existe -- com cena curta (ritmo v2) o braco ainda apontava no fim da anterior e o render caia (run 49912845758). Indice inteiro: igual ao de antes quando ja' era inteiro. */
       it.g.updateMatrixWorld(true);
       [1, -1].forEach((l) => {
         const br = rg.bracos[l], doLado = l === sx; const pesos = [], alvos = [], dicas = [];
         const pA = doLado ? o.aponta : 0, pT = doLado ? o.testa * (1 - pA) : 0, pW = l === 1 ? o.acena : 0, pS = o.susto * (1 - pW);
         const pR = Math.max(0, 1 - pA - pT - pW - pS);
         pesos.push(pR); alvos.push(br.H.clone()); dicas.push(_V(l, -0.3, -0.4));
-        if (pA > 0) { const it2 = itens[o.a], w = rg.tronco.localToWorld(br.S.clone()), alvoW = _V(it2.x - sx * it2.larg * 0.25, Math.max(it2.alt * 0.55, w.y), 0);
+        if (pA > 0) { const it2 = itens[Math.round(o.a)] || itens[o.a | 0], w = rg.tronco.localToWorld(br.S.clone()), alvoW = _V(it2.x - sx * it2.larg * 0.25, Math.max(it2.alt * 0.55, w.y), 0);
           const dl = rg.tronco.worldToLocal(alvoW).sub(br.S); dl.z = Math.max(dl.z, dl.length() * 0.15); dl.normalize(); dl.y = Math.min(dl.y, 0.8); dl.normalize();
           pesos.push(pA); alvos.push(br.S.clone().addScaledVector(dl, 0.33)); dicas.push(_V(0, -1, -0.3)); }
         if (pT > 0) { pesos.push(pT); alvos.push(_V(l * 0.02, 0.475, 0.125)); dicas.push(_V(l, 0.4, 0.1)); }
