@@ -685,13 +685,43 @@
       const u = U.clamp((local - tc) / passo, 0, 1);
       return n % 2 ? { ang: -lado * 0.5, dElev: 0.18, kd: 1.05 - 0.06 * u } : { ang: lado * 0.62, dElev: -0.04, kd: 0.95 - 0.05 * u };
     }
+    /* r7 (16/12, so' com spec.ritmo_v2): folga do item na tela (cantos da base, cantos do topo e topo central projetados):
+       o menor entre borda esquerda/direita, topo abaixo do HUD (20%) e base acima da legenda (68%); negativo = sai do quadro. */
+    function folgaItem(it, cx, cy, miraY, d_, ang_, el_) {
+      const my = el_ > 0.01 ? U.lerp(miraY, 0, U.clamp(el_ / 0.4, 0, 1)) : miraY;
+      cam.position.set(cx + Math.sin(ang_) * d_ * Math.cos(el_), cy * 0.55 + d_ * Math.sin(el_), Math.cos(ang_) * d_ * Math.cos(el_));
+      cam.lookAt(cx, my, 0); cam.updateMatrixWorld(true);
+      let f = 1;
+      for (const [x3, y3] of [[it.x - it.larg * 0.5, 0], [it.x + it.larg * 0.5, 0], [it.x - it.larg * 0.5, it.alt], [it.x + it.larg * 0.5, it.alt], [it.x, it.alt]]) {
+        const v = new T.Vector3(x3, y3, 0).project(cam), sx = v.x * 0.5 + 0.5, sy = -v.y * 0.5 + 0.5;
+        f = Math.min(f, sx, 1 - sx, sy - 0.2, 0.68 - sy, v.z < 1 ? 1 : -1);
+      }
+      return f;
+    }
+    /* r7b (16/12, so' com spec.ritmo_v2): o enquadramento de sempre (quadroDe) deixa o item alto e estreito com o topo na borda
+       de cima -- a etiqueta dele fica fora do quadro a cena toda (ive r5: Torre Latinoamericana; igual sem a flag). Por item,
+       uma vez: o menor recuo (x1 a x1,9) que deixa o item com folga >= 6% (cabe a etiqueta acima do topo) no balanco normal
+       da camera. Interpolado em log na troca, como a distancia -- sem pulo. */
+    const kdFit = [];
+    function recuoItem(j) {
+      if (!spec.ritmo_v2 || !itens[j]) return 1;
+      if (kdFit[j] != null) return kdFit[j];
+      const B = quadroDe(j), r = itens[j].larg / Math.max(1e-6, itens[j].alt), el = U.clamp(0.17 + U.clamp((Math.log(r) - 1.2) / 2.4, 0, 0.75), 0, 0.9);
+      let melhor = 1, fm = -1e9;
+      for (const kd of [1, 1.1, 1.2, 1.35, 1.5, 1.7, 1.9]) {
+        const f = Math.min(...[-0.21, 0, 0.21].map((an) => folgaItem(itens[j], B.cx, B.cy, B.cy * 0.82, B.d * kd, an, el)));
+        if (f >= 0.06) { melhor = kd; fm = f; break; }
+        if (f > fm + 0.01) { fm = f; melhor = kd; }
+      }
+      kdFit[j] = melhor; return melhor;
+    }
     function quadro(t) {
       const { c: cn, i, k, local } = U.cenaEm(spec, t), a = idxAlvo(cn, i), ant = i > 0 ? idxAlvo(spec.cenas[i - 1], i - 1) : a;
       // 14/11 (dados: perde gente no comeco): GANCHO -- o video abre 0,6 s no MAIOR item, escondido atras de um "?" gigante,
       // e voa ate' o primeiro. Abre a pergunta que so' o fim responde.
       const teaser = i === 0 && itens.length > 2 && t < 1.3, ultimo = itens.length - 1;
       const A = teaser ? quadroDe(ultimo) : quadroDe(ant), B = quadroDe(a), q = teaser ? U.suave(U.clamp((t - 0.6) / 0.7, 0, 1)) : U.suave(U.clamp(k * 2.4, 0, 1));
-      let d = lerpLog(A.d, B.d, q), cx = U.lerp(A.cx, B.cx, q), cy = lerpLog(Math.max(1e-3, A.cy), Math.max(1e-3, B.cy), q);
+      let d = lerpLog(A.d * (teaser ? 1 : recuoItem(ant)), B.d * recuoItem(a), q), cx = U.lerp(A.cx, B.cx, q), cy = lerpLog(Math.max(1e-3, A.cy), Math.max(1e-3, B.cy), q);
       // 24/10: enquanto o cartaz do titulo esta' no alto (y 170 a ~430), o item cabe
       // na faixa livre entre ele e a legenda -- antes o cartaz cobria a cabeca da
       // pessoa e a etiqueta "PERSON 1.7 m". Depois a camera volta ao normal.
@@ -726,7 +756,17 @@
       const elevDe = (j) => { const it = itens[j]; if (!it) return 0; const r = it.larg / Math.max(1e-6, it.alt); return U.clamp((Math.log(r) - 1.2) / 2.4, 0, 0.75); };
       let elev = U.clamp(0.17 + U.lerp(elevDe(ant), elevDe(a), q) + 0.32 * voo * U.clamp(salto / 1.5, 0.35, 1), 0, 0.9);
       const pv2 = planoRitmo(cn, local, teaser, lado);
-      if (pv2) { d *= pv2.kd; ang = pv2.ang + 0.05 * Math.sin(local * 0.9); elev = U.clamp(elev + pv2.dElev, 0.1, 0.9); }
+      if (pv2 && itens[a]) {
+        /* r7 (16/12): o 2o/3o plano nao pode perder o item da vez -- antes (amostras ive/ivc r5) o giro tirava o topo ou o
+           item inteiro do quadro e a etiqueta sumia. Mede a folga do item (cantos e topo projetados) no plano normal e no
+           novo; aceita o novo so' se ele nao piorar (ou ficar com folga >= 3%); senao tenta meio giro sem aproximar; senao fica no normal. */
+        const folga = (d_, ang_, el_) => folgaItem(itens[a], cx, cy, miraY, d_, ang_, el_);
+        const f0 = folga(d, ang, elev), op = [[pv2.kd, pv2.ang, pv2.dElev], [1, pv2.ang * 0.5, pv2.dElev * 0.5]];
+        for (const [kd, an, de] of op) {
+          const d2 = d * kd, a2 = an + 0.05 * Math.sin(local * 0.9), e2 = U.clamp(elev + de, 0.1, 0.9);
+          if (folga(d2, a2, e2) >= Math.min(f0, 0.03)) { d = d2; ang = a2; elev = e2; break; }
+        }
+      }
       if (elev > 0.01) { miraY = U.lerp(miraY, 0, U.clamp(elev / 0.4, 0, 1)); }
       cam.position.set(cx + Math.sin(ang) * d * Math.cos(elev) + Math.sin(t * 61) * treme * d, cy * 0.55 + d * Math.sin(elev) + Math.cos(t * 53) * treme * d, Math.cos(ang) * d * Math.cos(elev));
       horizonte.position.set(cam.position.x, 0, cam.position.z); horizonte.scale.setScalar(d);
