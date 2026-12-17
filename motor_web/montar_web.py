@@ -167,11 +167,53 @@ MIN_TROCA_S = {"escala": 3.8, "lowpoly": 3.0}    # respiro entre cenas narradas 
 RITMO_V2 = {"min_troca_s": 1.6, "respiro_s": 0.12, "pausa_max_s": 0.2, "wpm_alvo": 172, "atempo_min": 1.0, "atempo_max": 1.32}
 # 16/12 (intervencao QTG, estudo de audio P1 "teste B"): estilos com a masterizacao ganho linear + limitador a 192 kHz,
 # conferida no MP4 depois do AAC. Os outros estilos seguem no `_masterizar` de sempre.
-MASTER_AAC_ESTILOS = ("escala",)
+MASTER_AAC_ESTILOS = ("escala", "lowpoly")
+# 17/12 (intervencao MINI QUE PASARIA): o lowpoly (so' o MINI esta ativo com ele) entra na masterizacao AAC acima (100%).
+# CENA 2 VIVA (braco ee2-mini-001; a Regua liga `spec.cena2_viva`): sem o piso de troca de 3,0 s (que virava silencio no
+# seg 4-6), respiro 0,12 s, pausa interna da voz no maximo 0,2 s (sem atempo: a voz do MINI ja' fala ~189 palavras/min
+# no trecho falado) e, na cena 2 com `esquema`, o infografico so' entra depois da consequencia (`esq_atraso`, no fim da
+# 1a oracao da fala); o som de cada item acompanha. AUDIO P4 (`spec.audio_p4`, os dois bracos do MINI): cama real 6 dB
+# mais baixa nas pausas e ducking de 9 -> 6 dB (voz/musica de +12 para ~+15, sem bombear) e -7 dB na cama no 0-0,6 s.
+CENA2_VIVA = {"min_troca_s": 1.6, "respiro_s": 0.12, "pausa_max_s": 0.2, "atraso_min_s": 0.8, "atraso_max_s": 1.8}
+AUDIO_P4 = {"ganho_faixa_db": -15.0, "duck_faixa_db": -6.0, "ganho_db": -24.0, "duck_db": -8.0, "gancho_db": -7.0, "gancho_s": 0.6}
 
 
 def _ritmo_v2(spec):
     return spec.get("estilo") == "escala" and bool(spec.get("ritmo_v2"))
+
+
+def _cena2_viva(spec):
+    return spec.get("estilo") == "lowpoly" and bool(spec.get("cena2_viva"))
+
+
+_ORACAO_LIGA = {"porque", "pues", "ya", "cuando", "because", "since", "porque,"}
+
+
+def _atraso_esquema(spec, palavras):
+    """17/12 (cena 2 viva): em que segundo da cena 2 o infografico entra -- no fim da 1a oracao (virgula, dois-pontos,
+    ponto ou conectivo de causa), com a consequencia ja' dita e mostrada no 3D. Limitado a [atraso_min, atraso_max] e a
+    deixar tempo para os itens (0,35 + n*0,55 + 0,3 s). 0 = sem atraso (cena curta demais)."""
+    cenas = spec.get("cenas") or []
+    if len(cenas) < 2 or not isinstance(cenas[1].get("esquema"), dict):
+        return 0.0
+    c = cenas[1]
+    ini, fim = float(c["ini"]), float(c["fim"])
+    ws = [w for w in palavras if ini - 0.02 <= float(w["ini"]) < fim]
+    corte = None
+    for k, w in enumerate(ws):
+        txt = str(w.get("palavra") or "")
+        prox = re.sub(r"[^\w]", "", str(ws[k + 1].get("palavra") or "")).lower() if k + 1 < len(ws) else ""
+        if k >= 2 and (re.search(r"[,;:.!?]$", txt) or prox in _ORACAO_LIGA):
+            corte = float(w["fim"]) - ini
+            break
+    D = fim - ini
+    alvo = corte if corte is not None else 0.4 * D
+    alvo = min(max(alvo, CENA2_VIVA["atraso_min_s"]), CENA2_VIVA["atraso_max_s"])
+    esq = c["esquema"]
+    n = 1 if esq.get("tipo") == "medidor" else max(1, min(4, len(esq.get("itens") or []) if isinstance(esq.get("itens"), list) else 1))
+    precisa = 0.35 + n * 0.55 + 0.3
+    alvo = min(alvo, D - precisa)
+    return round(alvo, 3) if alvo >= 0.6 else 0.0
 
 
 def _formato(estilo, preset=None):
@@ -505,6 +547,7 @@ def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
     fmt = fmt or {}
     rapido = spec.get("estilo") == "realce"
     rv2 = _ritmo_v2(spec)
+    viva = _cena2_viva(spec)
     fatores = []
     if narrado:
         from palito_v5 import sintetizar, juntar_com_respiro
@@ -523,9 +566,9 @@ def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
                             dur = d2
                 except Exception as e:                       # noqa: BLE001 -- aparar e' bonus, nunca derruba
                     print(f"[voz] cena {i}: nao aparei o inicio ({e})")
-                if rv2:
+                if rv2 or viva:
                     try:
-                        marcas, d3 = _comprimir_pausas(wav, marcas, dur, RITMO_V2["pausa_max_s"])
+                        marcas, d3 = _comprimir_pausas(wav, marcas, dur, (RITMO_V2 if rv2 else CENA2_VIVA)["pausa_max_s"])
                         if d3 < dur - 0.01:
                             print(f"[voz] cena {i}: ritmo v2, {dur - d3:.2f} s de pausa interna cortados")
                         dur = d3
@@ -554,6 +597,11 @@ def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
                     fatores.append(f)
                 except Exception as e:                   # noqa: BLE001 -- voz no ritmo original, nunca derruba
                     print(f"[voz] cena {i}: sem atempo ({e})")
+            elif viva and tem:
+                try:   # cena 2 viva (r3): sem atempo, so' corta a cauda muda depois da ultima palavra (virava 0,3 s na troca)
+                    marcas, dur, _ = _acelerar(wav, marcas, dur, 1.0, 1.0, fator=1.0)
+                except Exception as e:                   # noqa: BLE001 -- cauda e' bonus, nunca derruba
+                    print(f"[voz] cena {i}: nao cortei a cauda ({e})")
             for m in marcas or []:
                 palavras.append({"palavra": m.get("palavra", ""), "ini": round(t + float(m["inicio_s"]), 3), "fim": round(t + float(m["fim_s"]), 3)})
             # 14/11 (dono: "temos que ter um limite minimo de tempo de troca -- no video de Jupiter as trocas foram tao
@@ -564,6 +612,8 @@ def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
                 resp = min(0.08, max(0.0, float(fmt.get("respiro_s", 0.06))))
             if rv2:
                 resp = max(RITMO_V2["respiro_s"], RITMO_V2["min_troca_s"] - dur)
+            if viva:
+                resp = max(CENA2_VIVA["respiro_s"], CENA2_VIVA["min_troca_s"] - dur)
             c["ini"], c["fim"] = round(t, 3), round(t + dur + resp, 3)
             t = c["fim"]; faixas.append(wav); respiros.append(resp)
         voz = juntar_com_respiro(faixas, respiros, os.path.join(tmp, "voz.wav"), tmp)
@@ -590,6 +640,11 @@ def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
         voz = _silencio(os.path.join(tmp, "voz.wav"), t)
     spec["dur_s"] = round(t, 3)
     spec["palavras"] = palavras
+    if viva and narrado:
+        a = _atraso_esquema(spec, palavras)
+        if a > 0:
+            cenas[1]["esq_atraso"] = a
+            print(f"[web] cena 2 viva: infografico entra {a:.2f} s depois da abertura da cena 2")
     return voz
 
 
@@ -708,6 +763,10 @@ def eventos_sonoros(spec):
         esq = c.get("esquema") if isinstance(c.get("esquema"), dict) else None
         if esq:
             itens = esq.get("itens") if isinstance(esq.get("itens"), list) else []
+            atr = float(c.get("esq_atraso") or 0)   # 17/12 cena 2 viva: o infografico entra depois da consequencia
+            c_orig = c
+            if atr > 0:
+                c = dict(c, ini=c["ini"] + atr)
             if esq.get("tipo") == "medidor":
                 ev.append({"nome": "whoosh", "t": c["ini"] + 0.35, "ganho": 0.5}); ev.append({"nome": "plim", "t": c["ini"] + 1.35, "ganho": 0.6})
             for j, it in enumerate(itens[:4]):
@@ -733,6 +792,7 @@ def eventos_sonoros(spec):
                 ev.append({"nome": "whoosh", "t": round(c["ini"] + 0.02, 3), "ganho": 0.55})          # a tela de infografico entra
             if esq.get("tipo") == "barras" and itens:
                 ev.append({"nome": "plim", "t": round(c["ini"] + 0.35 + (min(3, len(itens)) - 1) * 0.55 + 0.6, 3), "ganho": 0.55})
+            c = c_orig
         elif spec.get("estilo") == "lowpoly" and (c.get("hud") or re.search(r"\d", str(c.get("texto") or ""))):
             ev.append({"nome": "pop", "t": c["ini"] + 0.25, "ganho": 0.6})
         # quiz: um tique por segundo do cronometro e o "plim" da resposta
@@ -846,6 +906,8 @@ def main():
         musica["ironia"] = True
     if not spec["narrado"]:
         musica.setdefault("ganho_db", -9)   # sem voz, a trilha e' a protagonista do som
+    if spec.get("audio_p4") and est == "lowpoly" and spec["narrado"]:
+        musica.update(AUDIO_P4)             # 17/12 (MINI, estudo de audio P4): cama mais baixa, menos ducking, gancho limpo
     if fmt.get("sem_trilha"):
         musica = None                       # fisica: as notas das batidas SAO a trilha
     SFX.PERFIL = PERFIL_SFX.get(est, "padrao")

@@ -36,7 +36,7 @@
   // Palavras que DESCREVEM cada evento (ingles e portugues). A acao escolhida
   // pelo roteirista vale se a frase tem alguma pista dela, ou se a frase nao
   // tem pista de nada (ai a escolha dele e' tao boa quanto qualquer outra).
-  const PISTAS = {
+  const PISTAS_BASE = {
     estiagem: /\b(rain stops|no rain|stop(s|ped)? raining|drought|never rain|without rain|estiagem|parar de chover|sem chuva)/i,
     erupcao: /\b(volcan\w*|erupt\w*|lava|magma|vulc\w*|erup\w*)/i,
     impacto: /\b(asteroid|comet|impact|collid\w*|crash(es|ed)? into|hit(s)? (the )?earth|asteroide|cometa|colis\w*)/i,
@@ -76,7 +76,19 @@
   const SO_COM_PISTA = { para_de_girar: 1, chuva_meteoros: 1, impacto: 1, explode: 1, gravidade_zero: 1, congela: 1, esquenta: 1, inunda: 1, seca: 1,
     erupcao: 1, tremor: 1, noite_eterna: 1, sol_cresce: 1, encolhe: 1, cresce: 1, sem_ar: 1, incendio: 1, aurora: 1, lua_perto: 1, derrete: 1, estiagem: 1, chove: 1, vento: 1 };
 
-  function acaoCoerente(cn, i) {
+  /* 17/12 (intervencao MINI, so' com spec.audio_p4 ou spec.cena2_viva): o MINI narra em espanhol e duas pistas acertavam
+     palavra comum -- 'girando la tapa' virava 'para_de_girar' (gente tombando 35 graus no gancho) e 'te mareas' (enjoo)
+     virava 'lua_perto' (lua cinza enorme no ceu). Aqui o giro so' vale com o planeta na frase, a lua so' com lua/mare de
+     verdade, e calor/tremor reconhecem as palavras do espanhol. */
+  const PISTAS_MINI = Object.assign({}, PISTAS_BASE, {
+    para_de_girar: /\b(stop\w* (spinning|rotating|turning)|parar de girar|dej\w* de girar|(tierra|planeta|earth|terra|mundo)\b[^.]{0,40}\b(gir\w*|rota\w*|spin\w*)|(gir\w*|rota\w*|spin\w*)\b[^.]{0,40}\b(tierra|planeta|earth|terra|mundo)\b|day (would )?last)/i,
+    lua_perto: /\b(moon\b|tides?\b|lua\b|luna\b|mar\u00e9|mareas? (altas?|bajas?|del|de la)\b)/i,
+    esquenta: new RegExp(PISTAS_BASE.esquenta.source + '|\\b(hierv\\w*|herv\\w*|calient\\w*|vapor\\b|quem\\w*|grados\\b|ardor\\w*|arde\\b|arder\\b|ardiendo)', 'i'),
+    tremor: new RegExp(PISTAS_BASE.tremor.source + '|\\b(sismo\\w*|temblor\\w*|tiembl\\w*|sacud\\w*|mece\\w*|meci\\w*|oscil\\w*|vaiv)', 'i'),
+    vento: new RegExp(PISTAS_BASE.vento.source + '|\\b(viento\\w*|brisa\\w*|r\u00e1faga\\w*|rafaga\\w*)', 'i'),
+  });
+  function acaoCoerente(cn, i, PISTAS_X) {
+    const PISTAS = PISTAS_X || PISTAS_BASE;
     const txt = String(cn.texto || ''), pedida = cn.acao || 'mostra';
     if (NEUTRAS[pedida] || (PISTAS[pedida] && PISTAS[pedida].test(txt))) return pedida;
     // a primeira pista que bate, na ordem de PISTAS (do mais especifico ao geral)
@@ -154,6 +166,8 @@
 
   function criar(tela, spec, U) {
     const T = window.THREE;
+    /* 17/12 (intervencao MINI): consertos de enquadramento (D2-D6 da revisao) so' com as chaves que a Regua grava no MINI. */
+    const MINI_FIX = !!(spec.audio_p4 || spec.cena2_viva);
     const c = tela.getContext('2d'), W = spec.w, H = spec.h;
     const gl = document.createElement('canvas'); gl.width = W; gl.height = H;
     const R = new T.WebGLRenderer({ canvas: gl, antialias: true, preserveDrawingBuffer: true });
@@ -658,6 +672,15 @@
           const pos = Array.isArray(d.pos) && d.pos.length === 3 ? vet(d.pos, -30, 30, [0, 0, 0]) : (() => { const [x, z] = vet(d.pos, -30, 30, [0, 0, 0]); return [x, null, z]; })();
           if (pos[1] === null) pos[1] = o.terreno ? o.terreno.userData.alt(pos[0], pos[2]) : 0;
           if (d.modelo === 'pessoa') g.userData.ehPessoa = true;
+          /* 17/12 (intervencao MINI, so' com spec.audio_p4 ou spec.cena2_viva): 'nuvem' criada perto do chao e' vapor/fumaca da
+             historia -- era uma massa branca solida (parecia pedra/neve) que tapava o protagonista. Vira vapor translucido e cresce
+             no maximo 1,3x. */
+          if (d.modelo === 'nuvem' && (spec.audio_p4 || spec.cena2_viva) && pos[1] < 3) {
+            const mv = new T.MeshLambertMaterial({ color: '#F4F7FA', transparent: true, opacity: 0.42, depthWrite: false });
+            g.traverse((q) => { if (q.isMesh) { q.material = mv; q.castShadow = false; } });
+            g.userData.vapor = true;
+          }
+          if (MINI_FIX && d.modelo !== 'pessoa' && !g.userData.vapor) g.traverse((q) => { if (q.isMesh && q.material) { q.material = q.material.clone(); q.userData.op0 = q.material.opacity; q.userData.tr0 = q.material.transparent; q.userData.dw0 = q.material.depthWrite; } });
           g.position.set(pos[0], pos[1], pos[2]);
           const esc = num(d.escala, 0.05, 30, 1); g.scale.setScalar(esc);
           g.rotation.y = (num(d.giro, -360, 360, 0) * Math.PI) / 180;
@@ -677,7 +700,7 @@
           const de = num(a.de, 0, 1, 0), ate = Math.max(de + 0.01, num(a.ate, 0, 1, 1)), q = U.suave((k - de) / (ate - de));
           if (a.mover) { const m = vet(a.mover, -40, 40, [0, 0, 0]); px += m[0] * q; py += m[1] * q; pz += m[2] * q; }
           if (a.girar) { const g2 = vet(a.girar, -20, 20, [0, 0, 0]); rx += g2[0] * q * Math.PI * 2; ry += g2[1] * q * Math.PI * 2; rz += g2[2] * q * Math.PI * 2; }
-          if (a.escalar != null) s *= U.lerp(1, num(a.escalar, 0, 30, 1), q);
+          if (a.escalar != null) s *= U.lerp(1, g.userData.vapor ? Math.min(1.3, num(a.escalar, 0, 30, 1)) : num(a.escalar, 0, 30, 1), q);
           if (a.surgir) { s *= U.mola(Math.max(0, k - de) * 3, 10); if (k < de) vis = false; }
           if (a.sumir && k > ate) vis = false;
           if (a.pulsar && k >= de && k <= ate) s *= 1 + 0.08 * Math.sin(t * 9);
@@ -988,6 +1011,22 @@
       // v11: quem atua (protagonista ou a pessoa criada pela IA), para onde ele aponta (o objeto da cena) e o infografico com o boneco no canto
       o.prot = o.gente[0] || o.criados.find((g) => g.userData.ehPessoa) || null;
       o.afunda = !!(o.poca && o.prot);
+      /* MINI_FIX (D3): objeto criado que ocupa o lugar do protagonista (a mesa em z=1,6 cortava o boneco na cintura) vai para
+         tras dele; figurante dentro de um objeto vai para o lado. */
+      if (MINI_FIX && o.prot && o.prot === o.gente[0]) {
+        const px = o.prot.position.x, pz = o.prot.position.z;
+        o.criados.forEach((g) => {
+          if (g.userData.ehPessoa || g.userData.vapor) return;
+          g.updateMatrixWorld(true); const bx = new T.Box3().setFromObject(g);
+          if (bx.isEmpty() || bx.max.y < 0.25 || bx.min.y > 1.5) return;
+          if (bx.min.x < px + 0.4 && bx.max.x > px - 0.4 && bx.min.z < pz + 0.35 && bx.max.z > pz - 0.35) {
+            const dz = Math.min(6, bx.max.z - (pz - 0.5)); g.position.z -= dz; g.userData.criado.base.z -= dz;
+            g.updateMatrixWorld(true); bx.setFromObject(g);
+          }
+          o.gente.slice(1).forEach((q) => { const u = q.userData;
+            if (u.x0 > bx.min.x - 0.3 && u.x0 < bx.max.x + 0.3 && u.z0 > bx.min.z - 0.3 && u.z0 < bx.max.z + 0.3) u.x0 = u.x0 >= (bx.min.x + bx.max.x) / 2 ? bx.max.x + 0.45 : bx.min.x - 0.45; });
+        });
+      }
       const alvoC = o.criados.find((g) => !g.userData.ehPessoa);
       if (alvoC) { alvoC.updateMatrixWorld(true); o.alvo = new T.Box3().setFromObject(alvoC).getCenter(new T.Vector3()); }
       else if (o.vulcao) o.alvo = o.vulcao.position.clone().add(new T.Vector3(0, 3, 0));
@@ -996,11 +1035,12 @@
         const ni = Math.min(4, Array.isArray(es.itens) ? es.itens.length : 0);
         if (es.tipo !== 'reacao' && es.tipo !== 'corpo' && !(es.tipo === 'barras' && ni > 3) && (es.tipo === 'medidor' || ni > 0)) o.esqInset = { n: es.tipo === 'medidor' ? 1 : ni, tipo: es.tipo };
       }
+      o.esqAtr = es && typeof es === 'object' ? Math.max(0, Number(cn.esq_atraso) || 0) : 0;   /* 17/12 cena 2 viva (MINI): o infografico entra depois da consequencia */
       facetar(sc);
       return o;
     }
 
-    spec.cenas.forEach((cn, i) => { cn.acaoV2 = acaoCoerente(cn, i); cn.hudV2 = hudDaCena(cn); cn.tempoV2 = tempoDaCena(cn); });
+    spec.cenas.forEach((cn, i) => { cn.acaoV2 = acaoCoerente(cn, i, MINI_FIX ? PISTAS_MINI : null); cn.hudV2 = hudDaCena(cn); cn.tempoV2 = tempoDaCena(cn); });
     const cenas = spec.cenas.map(montar);
 
     // T524: um insert do objeto real da primeira cena; a camera e fixa por 1,2 s.
@@ -1121,7 +1161,7 @@
       if (o.gestos) return o.gestos;
       const L = [], D = Math.max(0.6, cn.fim - cn.ini), ultima = cn === spec.cenas[spec.cenas.length - 1];
       const add = (nome, ini, dur, alvo) => { ini = U.clamp(ini, 0.05, D - 0.3); const pv = L[L.length - 1]; if (pv && ini < pv.fim - 0.1) return; L.push({ nome, ini, fim: Math.min(D + 0.3, ini + dur), alvo }); };
-      if (o.esqInset) add('aponta', ESQ_T0 - 0.2, o.esqInset.n * ESQ_DT + 0.9, 'lista');
+      if (o.esqInset) add('aponta', o.esqAtr + ESQ_T0 - 0.2, o.esqInset.n * ESQ_DT + 0.9, 'lista');
       PAL.filter((w) => w.ini >= cn.ini - 0.02 && w.ini < cn.fim - 0.15).forEach((w) => {
         const raw = String(w.palavra || ''), n = SEM_ACENTO(raw), li = w.ini - cn.ini - 0.12;
         if (!n) return;
@@ -1152,7 +1192,7 @@
       let wx, wy, wz;
       if (alvo === 'obj' && o.alvo) { wx = o.alvo.x - px; wy = o.alvo.y - (py + 1.6); wz = o.alvo.z - pz; }
       else if (alvo === 'cima') { wx = fx * 0.3 + rx * 0.45; wy = 0.85; wz = fz * 0.3 + rz * 0.45; }
-      else if (alvo === 'lista') { const q = U.clamp((local - ESQ_T0) / ESQ_DT, 0, Math.max(0, o.esqInset.n - 1)); wx = fx * 0.45 - rx * 0.8; wy = -0.4 - 0.25 * q; wz = fz * 0.45 - rz * 0.8; }
+      else if (alvo === 'lista') { const q = U.clamp((local - o.esqAtr - ESQ_T0) / ESQ_DT, 0, Math.max(0, o.esqInset.n - 1)); wx = fx * 0.45 - rx * 0.8; wy = -0.4 - 0.25 * q; wz = fz * 0.45 - rz * 0.8; }
       else return [0, 0.3, 1];
       const c = Math.cos(ry), s = Math.sin(ry);
       return [wx * c - wz * s, wy, wx * s + wz * c];
@@ -1191,8 +1231,14 @@
       const PLANOS = ['orbita', 'perto', 'baixo', 'cima', 'lateral', 'zoom_in'];
       const iCena = Math.max(0, spec.cenas.indexOf(cn));
       let cam0 = cn.camera || (o.globo ? 'orbita' : PLANOS[iCena % PLANOS.length]);
-      if (!o.globo && !o.interior && D > 3.2 && local > D * 0.52) cam0 = cam0 === 'perto' ? 'orbita' : 'perto';
-      if (!o.globo && o.interior && D > 3.2 && local > D * 0.52) cam0 = cam0 === 'perto' ? 'lateral' : 'perto';
+      /* 17/12 cena 2 viva (MINI, braco ee2-mini-001): a cena 2 nao tem plano quase parado ('perto', 'baixo') nem corte seco no
+         meio -- a camera anda a cena inteira (zoom_in por padrao) e a consequencia aparece em acao. */
+      const viva2 = !!spec.cena2_viva && iCena === 1 && !o.globo;
+      if (viva2 && ['zoom_in', 'orbita', 'sobrevoo', 'zoom_out', 'lateral'].indexOf(cam0) < 0) cam0 = 'orbita';
+      if (viva2 && acao === 'cresce') cam0 = 'zoom_out';   /* quem cresce nao pode ter a camera chegando perto (cabeca saia do quadro) */
+      if (!viva2 && !o.globo && !o.interior && D > 3.2 && local > D * 0.52) cam0 = cam0 === 'perto' ? 'orbita' : 'perto';
+      if (!viva2 && !o.globo && o.interior && D > 3.2 && local > D * 0.52) cam0 = cam0 === 'perto' ? 'lateral' : 'perto';
+      if (MINI_FIX && !o.globo && cam0 === 'perto' && (acao === 'corre' || acao === 'multidao' || acao === 'sem_ar')) cam0 = 'orbita';   /* D4: gente correndo em plano fechado saia cortada nas bordas */
       // v3: a camera ficava a 19 m -- gente com 15% da altura do quadro e metade de ceu/mar vazio. Agora ~14 m (25%).
       let ang = 0.5 * Math.sin(t * 0.21) + k * 0.55, dist = o.globo ? 15.5 : 11.2, alt = o.globo ? 2 : 5.2, alvoY = o.globo ? 0 : 1.5;
       if (cam0 === 'orbita') ang += k * 0.9;
@@ -1206,9 +1252,26 @@
       if (!o.globo && (acao === 'cresce') ) alvoY += U.saida(k) * 2.5;
       if (!o.globo && (acao === 'noite_eterna' || acao === 'aurora' || acao === 'lua_perto' || acao === 'impacto' || acao === 'chuva_meteoros' || acao === 'sol_cresce')) { alt *= 0.55; alvoY = 4 + 2 * U.suave(k); }
       if (o.interior) { dist = Math.min(dist, 9.5); alt = Math.min(alt, 4.2); ang = U.clamp(ang, -0.45, 0.6); alvoY = 1.4; }   // cozinha: dentro do comodo
-      if (o.esqInset) { ang = 0.25 + 0.08 * Math.sin(t * 0.3); dist = 8.5; alt = 2.6; alvoY = 1.3; }   /* v11: infografico -- plano de corpo inteiro do boneco para o quadrinho do canto */
+      if (o.esqInset && o.esqAtr > 0) { const wI = U.suave(U.clamp((local - o.esqAtr) / 0.3, 0, 1));   /* cena 2 viva: o plano do quadrinho so' quando o infografico entra */
+        ang = U.lerp(ang, 0.25 + 0.08 * Math.sin(t * 0.3), wI); dist = U.lerp(dist, 8.5, wI); alt = U.lerp(alt, 2.6, wI); alvoY = U.lerp(alvoY, 1.3, wI); }
+      else if (o.esqInset) { ang = 0.25 + 0.08 * Math.sin(t * 0.3); dist = 8.5; alt = 2.6; alvoY = 1.3; }   /* v11: infografico -- plano de corpo inteiro do boneco para o quadrinho do canto */
       // empurrao de entrada: a cena chega 10% mais perto e assenta (substitui o flash)
       dist *= 1 - 0.1 * (1 - U.saida(U.clamp(local / 0.5, 0, 1)));
+      /* MINI_FIX (D7, revisao interna 17/12): na orbita da 2a metade da cena a camera passava por tras de um figurante parado
+         e ele tapava o protagonista (mG cena 3). A camera freia suave antes de alinhar figurante e protagonista. Sem estado
+         entre quadros e sem salto: o limite so' depende das posicoes de base e o freio e' exponencial (derivada continua). */
+      if (MINI_FIX && !o.globo && !o.interior && !o.esqInset && alt < 8 && o.prot && o.prot === o.gente[0] && o.gente.length > 1) {
+        const md = MODO[acao] || ['parado', 'parado'];
+        if (md[0] !== 'anda' && md[0] !== 'corre' && md[1] !== 'anda' && md[1] !== 'corre') {
+          const wr = (x) => Math.atan2(Math.sin(x), Math.cos(x)), px = o.prot.userData.x0, pz = o.prot.userData.z0, base = 0.5 * Math.sin(t * 0.21), w = 0.25;
+          o.gente.slice(1).forEach((q) => {
+            const dx = q.userData.x0 - px, dz = q.userData.z0 - pz, r = Math.hypot(dx, dz); if (r < 0.3) return;
+            const phi = Math.atan2(dx, dz), s0 = Math.asin(Math.min(0.99, 0.7 / r)), b0 = wr(base - phi), lado = b0 < 0 ? 1 : -1;
+            const d = b0 + (ang - base), x = lado * d + s0 + w;
+            if (x > 0) ang += (-lado * s0 - lado * w * Math.exp(-x / w)) - d;
+          });
+        }
+      }
       // 14/11 (dono: imagens nao centralizadas): a camera girava em volta de (0,0) e o protagonista fica em z=1,6 -- com o giro
       // ele escorregava para o lado. Agora a camera sempre mira o protagonista.
       const foco = !o.globo ? (o.gente && o.gente[0] ? o.gente[0].userData.z0 : 1.6) : 0;
@@ -1357,7 +1420,36 @@
       }
       if (fx.poeira) { const a = fx.poeira.geometry.attributes.position; for (let j = 0; j < a.count; j++) { const x0 = (rr() - 0.5) * 20, y0 = rr() * 8, z0 = (rr() - 0.5) * 14; a.setXYZ(j, ((x0 + local * 1.2 + 10) % 20) - 10, y0 + Math.sin(t + j) * 0.3, z0); } a.needsUpdate = true; fx.poeira.material.opacity = 0.55 * U.suave(k * 2); }
       if (fx.flutua) { const a = fx.flutua.geometry.attributes.position; for (let j = 0; j < a.count; j++) { const x0 = (rr() - 0.5) * 12, z0 = (rr() - 0.5) * 10, f = rr(); a.setXYZ(j, x0 + Math.sin(t * 0.5 + j) * 0.5, U.saida(k) * (1 + f * 6) + 0.2, z0); } a.needsUpdate = true; }
+      /* MINI_FIX (D6): quem anda/corre em volta da praca saia pela borda (a camera mirava o centro) -- a camera acompanha
+         o protagonista, transladada junto (a direcao do olhar nao muda). */
+      if (MINI_FIX && !o.globo && o.prot && o.prot === o.gente[0]) {
+        const dx = o.prot.position.x - o.prot.userData.x0, dz = o.prot.position.z - o.prot.userData.z0;
+        if (Math.abs(dx) + Math.abs(dz) > 0.05) { cam.position.x += dx; cam.position.z += dz; cam.lookAt(dx, alvoY, foco + dz); }
+      }
       animarCriados(o, k, t, cn, local);
+      /* MINI_FIX (D2): objeto criado entre a camera e o protagonista (o muro cinza do gancho) fica translucido na medida em que
+         a linha de visao atravessa a caixa dele -- sem estado entre quadros e sem salto (0 na borda da caixa). */
+      if (MINI_FIX && o.prot && o.criados && o.criados.length) {
+        const alvos = [1.0, 1.8].map((h) => o.prot.position.clone().add(new T.Vector3(0, h * o.prot.scale.y, 0)));
+        o.criados.forEach((g) => {
+          if (g.userData.ehPessoa || g.userData.vapor || !g.visible) return;
+          g.updateMatrixWorld(true); const bx = new T.Box3().setFromObject(g); if (bx.isEmpty()) return;
+          let pen = 0;
+          alvos.forEach((a) => {
+            const d = a.clone().sub(cam.position), L = d.length(); if (L < 0.8) return; d.divideScalar(L);
+            let t0 = 0, t1 = L - 0.6;
+            for (const e of ['x', 'y', 'z']) {
+              if (Math.abs(d[e]) < 1e-6) { if (cam.position[e] < bx.min[e] || cam.position[e] > bx.max[e]) { t1 = -1; break; } continue; }
+              let ta = (bx.min[e] - cam.position[e]) / d[e], tb = (bx.max[e] - cam.position[e]) / d[e]; if (ta > tb) [ta, tb] = [tb, ta];
+              t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+            }
+            pen = Math.max(pen, t1 - t0);
+          });
+          const op = U.clamp(1 - pen / 0.8, 0.2, 1);
+          g.traverse((q) => { if (!q.isMesh || q.userData.op0 == null) return; const m = q.material;
+            m.opacity = q.userData.op0 * op; m.transparent = q.userData.tr0 || op < 0.999; m.depthWrite = q.userData.dw0 && op > 0.98; });
+        });
+      }
       // a ultima coisa do 3D: o desenho
       U3.render(R, o.sc, cam, spec, t);
     }
@@ -1664,6 +1756,7 @@
       p.updateMatrixWorld(true); _pe.set(0, 0, 0); _ca.set(0, 2.6, 0); p.localToWorld(_pe); p.localToWorld(_ca); _pe.project(cam); _ca.project(cam);
       const yPe = (1 - _pe.y) / 2 * H, yCa = (1 - _ca.y) / 2 * H, xC = (_pe.x + _ca.x) / 4 * W + W / 2;
       const h = U.clamp((yPe - yCa) * 1.22, 300, H), w = h * INS.w / INS.h, y0 = (yPe + yCa) / 2 - h / 2 - h * 0.04;
+      o.insetOk = (yPe - yCa) * 1.22 <= H * 0.95 && yCa > 0 && yPe < H;   /* cena 2 viva: boneco cortado (cresceu, saiu do quadro) nao vai para o quadrinho */
       const g = INSET.getContext('2d'); g.clearRect(0, 0, INSET.width, INSET.height); g.drawImage(gl, xC - w / 2, y0, w, h, 0, 0, INSET.width, INSET.height);
     }
     function quadrinho(local) {
@@ -1673,11 +1766,43 @@
       c.save(); U.rr(c, 7, 7, INS.w - 14, INS.h - 14, 28); c.clip(); c.drawImage(INSET, 7, 7, INS.w - 14, INS.h - 14); c.restore();
       c.restore();
     }
+    /* 17/12 cena 2 viva (MINI, braco ee2-mini-001): o infografico da cena 2 nao fica parado. Entra depois da consequencia
+       (cn.esq_atraso, calculado no montar_web), com dissolve e empurrao, e segue vivo ate' o fim: a camera chega devagar
+       (1,00 -> 1,06), duas luzes suaves andam no fundo e bolhas sobem. Sem spec.cena2_viva nada disto roda. */
+    function luzViva(local) {
+      c.save(); c.globalCompositeOperation = 'lighter';
+      [[0.22, '79,168,255', 0.9, 0.0], [0.13, '255,210,63', 0.7, 2.1]].forEach(([a, cor, v, f]) => {
+        const x = W * (0.5 + 0.42 * Math.sin(local * v + f)), y = H * (0.5 + 0.3 * Math.sin(local * v * 0.73 + f * 1.7)), R = 560;
+        const g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, 'rgba(' + cor + ',' + a + ')'); g.addColorStop(1, 'rgba(' + cor + ',0)');
+        c.fillStyle = g; c.fillRect(0, 0, W, H); });
+      c.restore();
+    }
+    function bolhasVivas(local) {
+      c.save();
+      for (let j = 0; j < 16; j++) { const q = (local * (0.16 + (j % 5) * 0.03) + j * 0.137) % 1, x = ((j * 211) % W) + 30 * Math.sin(local * 1.7 + j), y = H * (1.05 - 1.1 * q), r = 8 + (j % 4) * 5;
+        c.globalAlpha = 0.28 * Math.sin(q * Math.PI); c.fillStyle = j % 3 ? '#9FD0FF' : '#FFE28A'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+      c.restore();
+    }
     function esquema(cn, t, o) {
+      const viva = !!spec.cena2_viva && cn !== spec.cenas[0];   /* r3: todo infografico do braco teste fica vivo; o atraso so' existe na cena 2 */
+      if (!viva) return esquemaBase(cn, t, o, 0, false);
       const e = cn.esquema; if (!e || typeof e !== 'object') return false;
-      const local = t - cn.ini, D = cn.fim - cn.ini;
-      const ent = U.saida(U.clamp(local / 0.25, 0, 1)), sai = U.clamp((local - (D - 0.2)) / 0.2, 0, 1);
+      const atr = Math.max(0, Number(cn.esq_atraso) || 0), local = t - cn.ini - atr;
+      if (local < 0) return false;
+      const D = Math.max(0.5, cn.fim - cn.ini - atr), ent = U.saida(U.clamp(local / 0.3, 0, 1));
+      const s = (1 + 0.08 * (1 - ent)) * (1 + 0.06 * U.suave(U.clamp(local / D, 0, 1)));
+      c.save(); c.translate(W / 2, H * 0.55); c.scale(s, s); c.translate(-W / 2, -H * 0.55);
+      const r = esquemaBase(cn, t, o, atr, true);
+      c.restore();
+      if (ent >= 0.98) bolhasVivas(local);
+      return r;
+    }
+    function esquemaBase(cn, t, o, atr, viva) {
+      const e = cn.esquema; if (!e || typeof e !== 'object') return false;
+      const local = t - cn.ini - atr, D = cn.fim - cn.ini - atr;
+      const ent = U.saida(U.clamp(local / (viva ? 0.3 : 0.25), 0, 1)), sai = U.clamp((local - (D - 0.2)) / 0.2, 0, 1);
       c.save(); c.globalAlpha = ent * (1 - sai * 0.0); c.drawImage(FUNDO_ESQ, 0, 0); c.restore();
+      if (viva) { c.save(); c.globalAlpha = ent; luzViva(local); c.restore(); }
       if (ent < 0.98) return true;
       const itens = (Array.isArray(e.itens) ? e.itens : []).slice(0, 4);
       const tj = (j) => local - ESQ_T0 - j * ESQ_DT;
@@ -1690,7 +1815,13 @@
         itens.forEach((it, j) => { const q = U.saida(U.clamp(tj(j) / 0.7, 0, 1)); if (q <= 0) return; const y = 790 - (itens.length - 1) * 140 + j * 280, x0 = 100;   /* v10: barras maiores e no meio da faixa livre (ficavam no terco de cima) */
           fonte(74); c.textAlign = 'left'; c.fillStyle = '#FFF'; c.fillText(String(it.texto || '').toUpperCase().slice(0, 26), x0, y - 62, L * 0.62);
           U.rr(c, x0, y, L, 116, 58); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill(); U.rr(c, x0, y, Math.max(60, L * (Math.abs(Number(it.valor) || 0) / vmax) * q), 116, 58); c.fillStyle = j === 0 ? '#FF5A3C' : '#4FA8FF'; c.fill();
-          if (!e.sem_valor) { const v = (Number(it.valor) || 0) * q; fonte(70); c.textAlign = 'right'; c.fillStyle = '#FFD23F'; c.fillText((Math.abs(v) >= 10 ? Math.round(v) : v.toFixed(1)).toString().replace('.', /^en/i.test(spec.idioma || '') ? '.' : ',') + (e.unidade ? ' ' + e.unidade : ''), x0 + L, y - 62); } });
+          if (!e.sem_valor) { const v = (Number(it.valor) || 0) * q, fmtV = (x) => (Math.abs(x) >= 10 ? Math.round(x) : x.toFixed(1)).toString().replace('.', /^en/i.test(spec.idioma || '') ? '.' : ',') + (e.unidade ? ' ' + e.unidade : '');
+            /* 17/12 (intervencao MINI, so' com spec.audio_p4 ou spec.cena2_viva): rotulo longo + unidade longa se sobrepunham
+               ('AGUA HIRVIENDO' x '263 kJ por kg'); quando nao cabem lado a lado, o valor vai para dentro da barra, a direita. */
+            let dentro = false;
+            if (spec.audio_p4 || spec.cena2_viva) { fonte(74); const lw = Math.min(c.measureText(String(it.texto || '').toUpperCase().slice(0, 26)).width, L * 0.62); fonte(70); dentro = lw + c.measureText(fmtV(Number(it.valor) || 0)).width + 40 > L; }
+            if (dentro) { fonte(60); c.textAlign = 'right'; c.fillStyle = '#FFD23F'; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.lineWidth = 10; c.strokeText(fmtV(v), x0 + L - 36, y + 60); c.fillText(fmtV(v), x0 + L - 36, y + 60); }
+            else { fonte(70); c.textAlign = 'right'; c.fillStyle = '#FFD23F'; c.fillText(fmtV(v), x0 + L, y - 62); } } });
       } else if (e.tipo === 'medidor') {
         const q = U.saida(U.clamp(tj(0) / 1.0, 0, 1)), vmax = Number(e.max) || 100, v = U.clamp((Number(e.valor) || 0) / vmax, 0, 1) * q, cx = W / 2, cy = 900, R = 300;
         fonte(72); c.fillStyle = '#FFF'; c.fillText(String(e.texto || '').toUpperCase().slice(0, 26), cx, 480, W - 100);
@@ -1701,16 +1832,21 @@
         c.beginPath(); c.arc(cx, cy, 30, 0, Math.PI * 2); c.fillStyle = '#FFF'; c.fill();
         fonte(120); c.fillStyle = '#FFD23F'; c.fillText(Math.round((Number(e.valor) || 0) * q) + (e.unidade ? ' ' + e.unidade : '%'), cx, cy + 130);
       } else if (itens.length) {   // passos: linhas grandes com icone, texto e seta para baixo
-        const n = itens.length, passo = Math.min(300, 880 / n), y0 = 640 - (n - 1) * passo / 2 + 150;
+        const n = itens.length, passo = Math.min(300, 880 / n); let y0 = 640 - (n - 1) * passo / 2 + 150;
+        /* MINI (so' com cena 2 viva, revisao interna 17/12): com a 3a linha o 1o item subia por baixo do quadrinho do canto
+           ('LA CAPSAICINA' cortada no mK2); o bloco desce o que faltar para o texto ficar abaixo do quadrinho. */
+        if (viva && o && o.esqInset && o.insetOk) { c.save(); c.font = '70px "Lilita One", sans-serif';
+          const nl = Math.min(U.linhas(c, String(itens[0].texto || '').toUpperCase(), 560).length, passo >= 240 ? 3 : 2); c.restore();
+          const topo = y0 - (nl - 1) * 38 - 40, minY = INS.y + INS.h + 24; if (topo < minY) y0 += minY - topo; }
         itens.forEach((it, j) => { const q = tj(j); if (q < 0) return; const s = U.mola(q, 10), y = y0 + j * passo;
           if (j > 0) { const k = U.saida(U.clamp(q / 0.25, 0, 1)); c.save(); c.globalAlpha = k; c.fillStyle = '#FFFFFF'; c.beginPath(); const ya = y - passo / 2 + 10 * k;
             c.moveTo(250 - 28, ya - 22); c.lineTo(250 + 28, ya - 22); c.lineTo(250, ya + 18); c.closePath(); c.fill(); c.restore(); }
           c.save(); c.translate(250, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 105, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,0.1)'; c.fill(); c.lineWidth = 8; c.strokeStyle = COR_ICONE[it.icone] || '#FFF'; c.stroke();
           c.save(); c.scale(70, 70); c.fillStyle = c.strokeStyle = COR_ICONE[it.icone] || '#FFF'; c.lineWidth = 0.15; (ICONES_ESQ[it.icone] || ICONES_ESQ.alerta)(c); c.restore(); c.restore();
           c.save(); c.globalAlpha = U.clamp(q / 0.25, 0, 1); c.font = '70px "Lilita One", sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#FFF';
-          const ls = U.linhas(c, String(it.texto || '').toUpperCase(), 560).slice(0, 2); ls.forEach((l, k) => c.fillText(l, 400, y + (k - (ls.length - 1) / 2) * 76)); c.restore(); });
+          const ls = U.linhas(c, String(it.texto || '').toUpperCase(), 560).slice(0, viva && passo >= 240 ? 3 : 2); ls.forEach((l, k) => c.fillText(l, 400, y + (k - (ls.length - 1) / 2) * 76)); c.restore(); });   /* cena 2 viva: 3a linha (antes cortava 'EL CALOR ABLANDA EL') */
       }
-      if (o && o.esqInset) quadrinho(local);
+      if (o && o.esqInset && (!viva || o.insetOk)) quadrinho(local);
       return true;
     }
     // O CARTAO DO NUMERO: conta de 0 ate o valor em 0,7 s, com mola na entrada.
@@ -1756,7 +1892,7 @@
       const ctaOn = t > (Number(spec.dur_s) || 0) - 2.8;
       if (!ctaOn) perigo(i, t, local);
       seloTempo(cn, t);
-      if (!esquema(cn, t, cenas[i])) cartaoNumero(cn, t);   // com esquema, o numero ja esta nele
+      if (!esquema(cn, t, cenas[i]) && !(cn.esquema && cenas[i].esqAtr > 0)) cartaoNumero(cn, t);   /* com esquema, o numero ja esta nele */
       U.cartaz(c, spec, t, { fonte: '84px "Lilita One", sans-serif', y: 170, fundo: '#FFD23F', borda: '#1B1B1B', cor: '#1B1B1B', altura_linha: 100, dur: 3.0 });
       U.ctaFinal(c, spec, t);
       U.legenda(c, spec, t, { fonte: '104px "Lilita One", sans-serif', y: H * 0.70, cor: '#FFFFFF', cor_ativa: '#FFD23F', contorno: 18, caixa: true, por_vez: 3 });

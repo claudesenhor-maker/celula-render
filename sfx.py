@@ -2036,6 +2036,13 @@ DUCK_FAIXA_DB = -9.0
 SR_SAIDA = 48000
 
 
+def _curva_gancho(m, sr, db, ate_s, volta_s=0.4):
+    """17/12 (MINI P4): a cama entra `db` mais baixa no gancho (0..ate_s) e volta ao nivel em `volta_s`."""
+    t = np.arange(m, dtype=np.float32) / float(sr)
+    q = np.clip((t - ate_s) / max(volta_s, 1e-3), 0.0, 1.0)
+    return (_db(db) + (1.0 - _db(db)) * q).astype(np.float32)
+
+
 def _mixar_faixa_real(mix, voz, sr, real, destino, n, loop_cauda_s):
     """Voz+efeitos (no sr da voz) + faixa real (48 kHz) -> WAV de 48 kHz.
 
@@ -2064,8 +2071,11 @@ def _mixar_faixa_real(mix, voz, sr, real, destino, n, loop_cauda_s):
     g = _db(float(cfg.get("ganho_faixa_db", GANHO_FAIXA_DB if tem_voz else GANHO_FAIXA_SEM_VOZ_DB)))
     duck = _ducking(_ajustar(voz, n), sr)
     # a curva de ducking foi feita no sr da voz: leva para 48 kHz
-    duck = 1.0 + (duck - 1.0) * (_db(DUCK_FAIXA_DB) - 1.0) / (_db(DUCK_DB) - 1.0)
+    duck_faixa = float(cfg.get("duck_faixa_db", DUCK_FAIXA_DB))   # 17/12 (MINI P4): o estilo pode pedir menos ducking
+    duck = 1.0 + (duck - 1.0) * (_db(duck_faixa) - 1.0) / (_db(DUCK_DB) - 1.0)
     duck48 = np.interp(np.arange(m) * (sr / float(SR_SAIDA)), np.arange(len(duck)), duck).astype(np.float32)
+    if cfg.get("gancho_db") is not None:
+        duck48 = duck48 * _curva_gancho(m, SR_SAIDA, float(cfg["gancho_db"]), float(cfg.get("gancho_s", 0.6)))
     # 1,2 s de fade no fim (o laco, quando ha, ja' emendou a cama no comeco)
     if loop_cauda_s <= 0:
         f = min(m, int(1.2 * SR_SAIDA))
@@ -2080,7 +2090,8 @@ def _mixar_faixa_real(mix, voz, sr, real, destino, n, loop_cauda_s):
         except OSError:
             pass
     print(f"[musica] mistura a {SR_SAIDA} Hz com faixa real ({rot}), "
-          f"cama {20 * math.log10(max(g, 1e-6)):.0f} dB, ducking {DUCK_FAIXA_DB:.0f} dB")
+          f"cama {20 * math.log10(max(g, 1e-6)):.0f} dB, ducking {duck_faixa:.0f} dB"
+          + (f", gancho {float(cfg['gancho_db']):.0f} dB ate' {float(cfg.get('gancho_s', 0.6)):.1f} s" if cfg.get("gancho_db") is not None else ""))
     return _escrever_wav(destino, out, SR_SAIDA)
 
 
@@ -2231,6 +2242,10 @@ def mixar(voz_wav, eventos, destino, musica=None, dur_s=None, sr=SR, bipes=None,
                           f"{float(cfg.get('bpm') or GENEROS[g_nome]['bpm']):.0f} bpm")
             g = _db(float(cfg.get("ganho_db", GANHO_MUSICA_DB)))
             duck = _ducking(_ajustar(voz, n), sr)
+            if cfg.get("duck_db") is not None:   # 17/12 (MINI P4): menos ducking na cama sintetica tambem
+                duck = 1.0 + (duck - 1.0) * (_db(float(cfg["duck_db"])) - 1.0) / (_db(DUCK_DB) - 1.0)
+            if cfg.get("gancho_db") is not None:
+                duck = _ajustar(duck, n) * _curva_gancho(n, sr, float(cfg["gancho_db"]), float(cfg.get("gancho_s", 0.6)))
             # A EMENDA DO LAÇO, antes do ducking: ver `_emendar_bed`. Depois
             # do ducking ela emendaria a cama JÁ abaixada pela fala, e o nível
             # do fim deixaria de casar com o do começo -- que é justamente o
