@@ -36,7 +36,7 @@
   // Palavras que DESCREVEM cada evento (ingles e portugues). A acao escolhida
   // pelo roteirista vale se a frase tem alguma pista dela, ou se a frase nao
   // tem pista de nada (ai a escolha dele e' tao boa quanto qualquer outra).
-  const PISTAS = {
+  const PISTAS_BASE = {
     estiagem: /\b(rain stops|no rain|stop(s|ped)? raining|drought|never rain|without rain|estiagem|parar de chover|sem chuva)/i,
     erupcao: /\b(volcan\w*|erupt\w*|lava|magma|vulc\w*|erup\w*)/i,
     impacto: /\b(asteroid|comet|impact|collid\w*|crash(es|ed)? into|hit(s)? (the )?earth|asteroide|cometa|colis\w*)/i,
@@ -76,7 +76,18 @@
   const SO_COM_PISTA = { para_de_girar: 1, chuva_meteoros: 1, impacto: 1, explode: 1, gravidade_zero: 1, congela: 1, esquenta: 1, inunda: 1, seca: 1,
     erupcao: 1, tremor: 1, noite_eterna: 1, sol_cresce: 1, encolhe: 1, cresce: 1, sem_ar: 1, incendio: 1, aurora: 1, lua_perto: 1, derrete: 1, estiagem: 1, chove: 1, vento: 1 };
 
-  function acaoCoerente(cn, i) {
+  /* 17/12 (intervencao MINI, so' com spec.audio_p4 ou spec.cena2_viva): o MINI narra em espanhol e duas pistas acertavam
+     palavra comum -- 'girando la tapa' virava 'para_de_girar' (gente tombando 35 graus no gancho) e 'te mareas' (enjoo)
+     virava 'lua_perto' (lua cinza enorme no ceu). Aqui o giro so' vale com o planeta na frase, a lua so' com lua/mare de
+     verdade, e calor/tremor reconhecem as palavras do espanhol. */
+  const PISTAS_MINI = Object.assign({}, PISTAS_BASE, {
+    para_de_girar: /\b(stop\w* (spinning|rotating|turning)|parar de girar|dej\w* de girar|(tierra|planeta|earth|terra|mundo)\b[^.]{0,40}\b(gir\w*|rota\w*|spin\w*)|(gir\w*|rota\w*|spin\w*)\b[^.]{0,40}\b(tierra|planeta|earth|terra|mundo)\b|day (would )?last)/i,
+    lua_perto: /\b(moon\b|tides?\b|lua\b|luna\b|mar\u00e9|mareas? (altas?|bajas?|del|de la)\b)/i,
+    esquenta: new RegExp(PISTAS_BASE.esquenta.source + '|\\b(hierv\\w*|herv\\w*|calient\\w*|vapor\\b|quem\\w*|grados\\b)', 'i'),
+    tremor: new RegExp(PISTAS_BASE.tremor.source + '|\\b(sismo\\w*|temblor\\w*|tiembl\\w*|sacud\\w*|mece\\w*|meci\\w*|oscil\\w*|vaiv)', 'i'),
+  });
+  function acaoCoerente(cn, i, PISTAS_X) {
+    const PISTAS = PISTAS_X || PISTAS_BASE;
     const txt = String(cn.texto || ''), pedida = cn.acao || 'mostra';
     if (NEUTRAS[pedida] || (PISTAS[pedida] && PISTAS[pedida].test(txt))) return pedida;
     // a primeira pista que bate, na ordem de PISTAS (do mais especifico ao geral)
@@ -154,6 +165,8 @@
 
   function criar(tela, spec, U) {
     const T = window.THREE;
+    /* 17/12 (intervencao MINI): consertos de enquadramento (D2-D6 da revisao) so' com as chaves que a Regua grava no MINI. */
+    const MINI_FIX = !!(spec.audio_p4 || spec.cena2_viva);
     const c = tela.getContext('2d'), W = spec.w, H = spec.h;
     const gl = document.createElement('canvas'); gl.width = W; gl.height = H;
     const R = new T.WebGLRenderer({ canvas: gl, antialias: true, preserveDrawingBuffer: true });
@@ -666,6 +679,7 @@
             g.traverse((q) => { if (q.isMesh) { q.material = mv; q.castShadow = false; } });
             g.userData.vapor = true;
           }
+          if (MINI_FIX && d.modelo !== 'pessoa' && !g.userData.vapor) g.traverse((q) => { if (q.isMesh && q.material) { q.material = q.material.clone(); q.userData.op0 = q.material.opacity; q.userData.tr0 = q.material.transparent; q.userData.dw0 = q.material.depthWrite; } });
           g.position.set(pos[0], pos[1], pos[2]);
           const esc = num(d.escala, 0.05, 30, 1); g.scale.setScalar(esc);
           g.rotation.y = (num(d.giro, -360, 360, 0) * Math.PI) / 180;
@@ -996,6 +1010,22 @@
       // v11: quem atua (protagonista ou a pessoa criada pela IA), para onde ele aponta (o objeto da cena) e o infografico com o boneco no canto
       o.prot = o.gente[0] || o.criados.find((g) => g.userData.ehPessoa) || null;
       o.afunda = !!(o.poca && o.prot);
+      /* MINI_FIX (D3): objeto criado que ocupa o lugar do protagonista (a mesa em z=1,6 cortava o boneco na cintura) vai para
+         tras dele; figurante dentro de um objeto vai para o lado. */
+      if (MINI_FIX && o.prot && o.prot === o.gente[0]) {
+        const px = o.prot.position.x, pz = o.prot.position.z;
+        o.criados.forEach((g) => {
+          if (g.userData.ehPessoa || g.userData.vapor) return;
+          g.updateMatrixWorld(true); const bx = new T.Box3().setFromObject(g);
+          if (bx.isEmpty() || bx.max.y < 0.25 || bx.min.y > 1.5) return;
+          if (bx.min.x < px + 0.4 && bx.max.x > px - 0.4 && bx.min.z < pz + 0.35 && bx.max.z > pz - 0.35) {
+            const dz = Math.min(6, bx.max.z - (pz - 0.5)); g.position.z -= dz; g.userData.criado.base.z -= dz;
+            g.updateMatrixWorld(true); bx.setFromObject(g);
+          }
+          o.gente.slice(1).forEach((q) => { const u = q.userData;
+            if (u.x0 > bx.min.x - 0.3 && u.x0 < bx.max.x + 0.3 && u.z0 > bx.min.z - 0.3 && u.z0 < bx.max.z + 0.3) u.x0 = u.x0 >= (bx.min.x + bx.max.x) / 2 ? bx.max.x + 0.45 : bx.min.x - 0.45; });
+        });
+      }
       const alvoC = o.criados.find((g) => !g.userData.ehPessoa);
       if (alvoC) { alvoC.updateMatrixWorld(true); o.alvo = new T.Box3().setFromObject(alvoC).getCenter(new T.Vector3()); }
       else if (o.vulcao) o.alvo = o.vulcao.position.clone().add(new T.Vector3(0, 3, 0));
@@ -1009,7 +1039,7 @@
       return o;
     }
 
-    spec.cenas.forEach((cn, i) => { cn.acaoV2 = acaoCoerente(cn, i); cn.hudV2 = hudDaCena(cn); cn.tempoV2 = tempoDaCena(cn); });
+    spec.cenas.forEach((cn, i) => { cn.acaoV2 = acaoCoerente(cn, i, MINI_FIX ? PISTAS_MINI : null); cn.hudV2 = hudDaCena(cn); cn.tempoV2 = tempoDaCena(cn); });
     const cenas = spec.cenas.map(montar);
 
     // T524: um insert do objeto real da primeira cena; a camera e fixa por 1,2 s.
@@ -1207,6 +1237,7 @@
       if (viva2 && acao === 'cresce') cam0 = 'zoom_out';   /* quem cresce nao pode ter a camera chegando perto (cabeca saia do quadro) */
       if (!viva2 && !o.globo && !o.interior && D > 3.2 && local > D * 0.52) cam0 = cam0 === 'perto' ? 'orbita' : 'perto';
       if (!viva2 && !o.globo && o.interior && D > 3.2 && local > D * 0.52) cam0 = cam0 === 'perto' ? 'lateral' : 'perto';
+      if (MINI_FIX && !o.globo && cam0 === 'perto' && (acao === 'corre' || acao === 'multidao' || acao === 'sem_ar')) cam0 = 'orbita';   /* D4: gente correndo em plano fechado saia cortada nas bordas */
       // v3: a camera ficava a 19 m -- gente com 15% da altura do quadro e metade de ceu/mar vazio. Agora ~14 m (25%).
       let ang = 0.5 * Math.sin(t * 0.21) + k * 0.55, dist = o.globo ? 15.5 : 11.2, alt = o.globo ? 2 : 5.2, alvoY = o.globo ? 0 : 1.5;
       if (cam0 === 'orbita') ang += k * 0.9;
@@ -1373,7 +1404,36 @@
       }
       if (fx.poeira) { const a = fx.poeira.geometry.attributes.position; for (let j = 0; j < a.count; j++) { const x0 = (rr() - 0.5) * 20, y0 = rr() * 8, z0 = (rr() - 0.5) * 14; a.setXYZ(j, ((x0 + local * 1.2 + 10) % 20) - 10, y0 + Math.sin(t + j) * 0.3, z0); } a.needsUpdate = true; fx.poeira.material.opacity = 0.55 * U.suave(k * 2); }
       if (fx.flutua) { const a = fx.flutua.geometry.attributes.position; for (let j = 0; j < a.count; j++) { const x0 = (rr() - 0.5) * 12, z0 = (rr() - 0.5) * 10, f = rr(); a.setXYZ(j, x0 + Math.sin(t * 0.5 + j) * 0.5, U.saida(k) * (1 + f * 6) + 0.2, z0); } a.needsUpdate = true; }
+      /* MINI_FIX (D6): quem anda/corre em volta da praca saia pela borda (a camera mirava o centro) -- a camera acompanha
+         o protagonista, transladada junto (a direcao do olhar nao muda). */
+      if (MINI_FIX && !o.globo && o.prot && o.prot === o.gente[0]) {
+        const dx = o.prot.position.x - o.prot.userData.x0, dz = o.prot.position.z - o.prot.userData.z0;
+        if (Math.abs(dx) + Math.abs(dz) > 0.05) { cam.position.x += dx; cam.position.z += dz; cam.lookAt(dx, alvoY, foco + dz); }
+      }
       animarCriados(o, k, t, cn, local);
+      /* MINI_FIX (D2): objeto criado entre a camera e o protagonista (o muro cinza do gancho) fica translucido na medida em que
+         a linha de visao atravessa a caixa dele -- sem estado entre quadros e sem salto (0 na borda da caixa). */
+      if (MINI_FIX && o.prot && o.criados && o.criados.length) {
+        const alvos = [1.0, 1.8].map((h) => o.prot.position.clone().add(new T.Vector3(0, h * o.prot.scale.y, 0)));
+        o.criados.forEach((g) => {
+          if (g.userData.ehPessoa || g.userData.vapor || !g.visible) return;
+          g.updateMatrixWorld(true); const bx = new T.Box3().setFromObject(g); if (bx.isEmpty()) return;
+          let pen = 0;
+          alvos.forEach((a) => {
+            const d = a.clone().sub(cam.position), L = d.length(); if (L < 0.8) return; d.divideScalar(L);
+            let t0 = 0, t1 = L - 0.6;
+            for (const e of ['x', 'y', 'z']) {
+              if (Math.abs(d[e]) < 1e-6) { if (cam.position[e] < bx.min[e] || cam.position[e] > bx.max[e]) { t1 = -1; break; } continue; }
+              let ta = (bx.min[e] - cam.position[e]) / d[e], tb = (bx.max[e] - cam.position[e]) / d[e]; if (ta > tb) [ta, tb] = [tb, ta];
+              t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+            }
+            pen = Math.max(pen, t1 - t0);
+          });
+          const op = U.clamp(1 - pen / 0.8, 0.2, 1);
+          g.traverse((q) => { if (!q.isMesh || q.userData.op0 == null) return; const m = q.material;
+            m.opacity = q.userData.op0 * op; m.transparent = q.userData.tr0 || op < 0.999; m.depthWrite = q.userData.dw0 && op > 0.98; });
+        });
+      }
       // a ultima coisa do 3D: o desenho
       U3.render(R, o.sc, cam, spec, t);
     }
