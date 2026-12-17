@@ -1731,7 +1731,13 @@
         itens.forEach((it, j) => { const q = U.saida(U.clamp(tj(j) / 0.7, 0, 1)); if (q <= 0) return; const y = 790 - (itens.length - 1) * 140 + j * 280, x0 = 100;   /* v10: barras maiores e no meio da faixa livre (ficavam no terco de cima) */
           fonte(74); c.textAlign = 'left'; c.fillStyle = '#FFF'; c.fillText(String(it.texto || '').toUpperCase().slice(0, 26), x0, y - 62, L * 0.62);
           U.rr(c, x0, y, L, 116, 58); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill(); U.rr(c, x0, y, Math.max(60, L * (Math.abs(Number(it.valor) || 0) / vmax) * q), 116, 58); c.fillStyle = j === 0 ? '#FF5A3C' : '#4FA8FF'; c.fill();
-          if (!e.sem_valor) { const v = (Number(it.valor) || 0) * q; fonte(70); c.textAlign = 'right'; c.fillStyle = '#FFD23F'; c.fillText((Math.abs(v) >= 10 ? Math.round(v) : v.toFixed(1)).toString().replace('.', /^en/i.test(spec.idioma || '') ? '.' : ',') + (e.unidade ? ' ' + e.unidade : ''), x0 + L, y - 62); } });
+          if (!e.sem_valor) { const v = (Number(it.valor) || 0) * q, fmtV = (x) => (Math.abs(x) >= 10 ? Math.round(x) : x.toFixed(1)).toString().replace('.', /^en/i.test(spec.idioma || '') ? '.' : ',') + (e.unidade ? ' ' + e.unidade : '');
+            /* 17/12 (intervencao MINI, so' com spec.audio_p4 ou spec.cena2_viva): rotulo longo + unidade longa se sobrepunham
+               ('AGUA HIRVIENDO' x '263 kJ por kg'); quando nao cabem lado a lado, o valor vai para dentro da barra, a direita. */
+            let dentro = false;
+            if (spec.audio_p4 || spec.cena2_viva) { fonte(74); const lw = Math.min(c.measureText(String(it.texto || '').toUpperCase().slice(0, 26)).width, L * 0.62); fonte(70); dentro = lw + c.measureText(fmtV(Number(it.valor) || 0)).width + 40 > L; }
+            if (dentro) { fonte(60); c.textAlign = 'right'; c.fillStyle = '#FFD23F'; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.lineWidth = 10; c.strokeText(fmtV(v), x0 + L - 36, y + 60); c.fillText(fmtV(v), x0 + L - 36, y + 60); }
+            else { fonte(70); c.textAlign = 'right'; c.fillStyle = '#FFD23F'; c.fillText(fmtV(v), x0 + L, y - 62); } } });
       } else if (e.tipo === 'medidor') {
         const q = U.saida(U.clamp(tj(0) / 1.0, 0, 1)), vmax = Number(e.max) || 100, v = U.clamp((Number(e.valor) || 0) / vmax, 0, 1) * q, cx = W / 2, cy = 900, R = 300;
         fonte(72); c.fillStyle = '#FFF'; c.fillText(String(e.texto || '').toUpperCase().slice(0, 26), cx, 480, W - 100);
