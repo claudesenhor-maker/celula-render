@@ -597,6 +597,11 @@ def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
                     fatores.append(f)
                 except Exception as e:                   # noqa: BLE001 -- voz no ritmo original, nunca derruba
                     print(f"[voz] cena {i}: sem atempo ({e})")
+            elif viva and tem:
+                try:   # cena 2 viva (r3): sem atempo, so' corta a cauda muda depois da ultima palavra (virava 0,3 s na troca)
+                    marcas, dur, _ = _acelerar(wav, marcas, dur, 1.0, 1.0, fator=1.0)
+                except Exception as e:                   # noqa: BLE001 -- cauda e' bonus, nunca derruba
+                    print(f"[voz] cena {i}: nao cortei a cauda ({e})")
             for m in marcas or []:
                 palavras.append({"palavra": m.get("palavra", ""), "ini": round(t + float(m["inicio_s"]), 3), "fim": round(t + float(m["fim_s"]), 3)})
             # 14/11 (dono: "temos que ter um limite minimo de tempo de troca -- no video de Jupiter as trocas foram tao

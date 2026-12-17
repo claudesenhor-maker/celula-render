@@ -1700,7 +1700,7 @@
       c.restore();
     }
     function esquema(cn, t, o) {
-      const viva = !!spec.cena2_viva && cn === spec.cenas[1];
+      const viva = !!spec.cena2_viva && cn !== spec.cenas[0];   /* r3: todo infografico do braco teste fica vivo; o atraso so' existe na cena 2 */
       if (!viva) return esquemaBase(cn, t, o, 0, false);
       const e = cn.esquema; if (!e || typeof e !== 'object') return false;
       const atr = Math.max(0, Number(cn.esq_atraso) || 0), local = t - cn.ini - atr;
