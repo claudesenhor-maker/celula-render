@@ -996,6 +996,7 @@
         const ni = Math.min(4, Array.isArray(es.itens) ? es.itens.length : 0);
         if (es.tipo !== 'reacao' && es.tipo !== 'corpo' && !(es.tipo === 'barras' && ni > 3) && (es.tipo === 'medidor' || ni > 0)) o.esqInset = { n: es.tipo === 'medidor' ? 1 : ni, tipo: es.tipo };
       }
+      o.esqAtr = es && typeof es === 'object' ? Math.max(0, Number(cn.esq_atraso) || 0) : 0;   /* 17/12 cena 2 viva (MINI): o infografico entra depois da consequencia */
       facetar(sc);
       return o;
     }
@@ -1121,7 +1122,7 @@
       if (o.gestos) return o.gestos;
       const L = [], D = Math.max(0.6, cn.fim - cn.ini), ultima = cn === spec.cenas[spec.cenas.length - 1];
       const add = (nome, ini, dur, alvo) => { ini = U.clamp(ini, 0.05, D - 0.3); const pv = L[L.length - 1]; if (pv && ini < pv.fim - 0.1) return; L.push({ nome, ini, fim: Math.min(D + 0.3, ini + dur), alvo }); };
-      if (o.esqInset) add('aponta', ESQ_T0 - 0.2, o.esqInset.n * ESQ_DT + 0.9, 'lista');
+      if (o.esqInset) add('aponta', o.esqAtr + ESQ_T0 - 0.2, o.esqInset.n * ESQ_DT + 0.9, 'lista');
       PAL.filter((w) => w.ini >= cn.ini - 0.02 && w.ini < cn.fim - 0.15).forEach((w) => {
         const raw = String(w.palavra || ''), n = SEM_ACENTO(raw), li = w.ini - cn.ini - 0.12;
         if (!n) return;
@@ -1152,7 +1153,7 @@
       let wx, wy, wz;
       if (alvo === 'obj' && o.alvo) { wx = o.alvo.x - px; wy = o.alvo.y - (py + 1.6); wz = o.alvo.z - pz; }
       else if (alvo === 'cima') { wx = fx * 0.3 + rx * 0.45; wy = 0.85; wz = fz * 0.3 + rz * 0.45; }
-      else if (alvo === 'lista') { const q = U.clamp((local - ESQ_T0) / ESQ_DT, 0, Math.max(0, o.esqInset.n - 1)); wx = fx * 0.45 - rx * 0.8; wy = -0.4 - 0.25 * q; wz = fz * 0.45 - rz * 0.8; }
+      else if (alvo === 'lista') { const q = U.clamp((local - o.esqAtr - ESQ_T0) / ESQ_DT, 0, Math.max(0, o.esqInset.n - 1)); wx = fx * 0.45 - rx * 0.8; wy = -0.4 - 0.25 * q; wz = fz * 0.45 - rz * 0.8; }
       else return [0, 0.3, 1];
       const c = Math.cos(ry), s = Math.sin(ry);
       return [wx * c - wz * s, wy, wx * s + wz * c];
@@ -1191,8 +1192,12 @@
       const PLANOS = ['orbita', 'perto', 'baixo', 'cima', 'lateral', 'zoom_in'];
       const iCena = Math.max(0, spec.cenas.indexOf(cn));
       let cam0 = cn.camera || (o.globo ? 'orbita' : PLANOS[iCena % PLANOS.length]);
-      if (!o.globo && !o.interior && D > 3.2 && local > D * 0.52) cam0 = cam0 === 'perto' ? 'orbita' : 'perto';
-      if (!o.globo && o.interior && D > 3.2 && local > D * 0.52) cam0 = cam0 === 'perto' ? 'lateral' : 'perto';
+      /* 17/12 cena 2 viva (MINI, braco ee2-mini-001): a cena 2 nao tem plano quase parado ('perto', 'baixo') nem corte seco no
+         meio -- a camera anda a cena inteira (zoom_in por padrao) e a consequencia aparece em acao. */
+      const viva2 = !!spec.cena2_viva && iCena === 1 && !o.globo;
+      if (viva2 && ['zoom_in', 'orbita', 'sobrevoo', 'zoom_out', 'lateral'].indexOf(cam0) < 0) cam0 = 'zoom_in';
+      if (!viva2 && !o.globo && !o.interior && D > 3.2 && local > D * 0.52) cam0 = cam0 === 'perto' ? 'orbita' : 'perto';
+      if (!viva2 && !o.globo && o.interior && D > 3.2 && local > D * 0.52) cam0 = cam0 === 'perto' ? 'lateral' : 'perto';
       // v3: a camera ficava a 19 m -- gente com 15% da altura do quadro e metade de ceu/mar vazio. Agora ~14 m (25%).
       let ang = 0.5 * Math.sin(t * 0.21) + k * 0.55, dist = o.globo ? 15.5 : 11.2, alt = o.globo ? 2 : 5.2, alvoY = o.globo ? 0 : 1.5;
       if (cam0 === 'orbita') ang += k * 0.9;
@@ -1206,7 +1211,9 @@
       if (!o.globo && (acao === 'cresce') ) alvoY += U.saida(k) * 2.5;
       if (!o.globo && (acao === 'noite_eterna' || acao === 'aurora' || acao === 'lua_perto' || acao === 'impacto' || acao === 'chuva_meteoros' || acao === 'sol_cresce')) { alt *= 0.55; alvoY = 4 + 2 * U.suave(k); }
       if (o.interior) { dist = Math.min(dist, 9.5); alt = Math.min(alt, 4.2); ang = U.clamp(ang, -0.45, 0.6); alvoY = 1.4; }   // cozinha: dentro do comodo
-      if (o.esqInset) { ang = 0.25 + 0.08 * Math.sin(t * 0.3); dist = 8.5; alt = 2.6; alvoY = 1.3; }   /* v11: infografico -- plano de corpo inteiro do boneco para o quadrinho do canto */
+      if (o.esqInset && o.esqAtr > 0) { const wI = U.suave(U.clamp((local - o.esqAtr) / 0.3, 0, 1));   /* cena 2 viva: o plano do quadrinho so' quando o infografico entra */
+        ang = U.lerp(ang, 0.25 + 0.08 * Math.sin(t * 0.3), wI); dist = U.lerp(dist, 8.5, wI); alt = U.lerp(alt, 2.6, wI); alvoY = U.lerp(alvoY, 1.3, wI); }
+      else if (o.esqInset) { ang = 0.25 + 0.08 * Math.sin(t * 0.3); dist = 8.5; alt = 2.6; alvoY = 1.3; }   /* v11: infografico -- plano de corpo inteiro do boneco para o quadrinho do canto */
       // empurrao de entrada: a cena chega 10% mais perto e assenta (substitui o flash)
       dist *= 1 - 0.1 * (1 - U.saida(U.clamp(local / 0.5, 0, 1)));
       // 14/11 (dono: imagens nao centralizadas): a camera girava em volta de (0,0) e o protagonista fica em z=1,6 -- com o giro
@@ -1673,11 +1680,43 @@
       c.save(); U.rr(c, 7, 7, INS.w - 14, INS.h - 14, 28); c.clip(); c.drawImage(INSET, 7, 7, INS.w - 14, INS.h - 14); c.restore();
       c.restore();
     }
+    /* 17/12 cena 2 viva (MINI, braco ee2-mini-001): o infografico da cena 2 nao fica parado. Entra depois da consequencia
+       (cn.esq_atraso, calculado no montar_web), com dissolve e empurrao, e segue vivo ate' o fim: a camera chega devagar
+       (1,00 -> 1,06), duas luzes suaves andam no fundo e bolhas sobem. Sem spec.cena2_viva nada disto roda. */
+    function luzViva(local) {
+      c.save(); c.globalCompositeOperation = 'lighter';
+      [[0.22, '79,168,255', 0.9, 0.0], [0.13, '255,210,63', 0.7, 2.1]].forEach(([a, cor, v, f]) => {
+        const x = W * (0.5 + 0.42 * Math.sin(local * v + f)), y = H * (0.5 + 0.3 * Math.sin(local * v * 0.73 + f * 1.7)), R = 560;
+        const g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, 'rgba(' + cor + ',' + a + ')'); g.addColorStop(1, 'rgba(' + cor + ',0)');
+        c.fillStyle = g; c.fillRect(0, 0, W, H); });
+      c.restore();
+    }
+    function bolhasVivas(local) {
+      c.save();
+      for (let j = 0; j < 16; j++) { const q = (local * (0.16 + (j % 5) * 0.03) + j * 0.137) % 1, x = ((j * 211) % W) + 30 * Math.sin(local * 1.7 + j), y = H * (1.05 - 1.1 * q), r = 8 + (j % 4) * 5;
+        c.globalAlpha = 0.28 * Math.sin(q * Math.PI); c.fillStyle = j % 3 ? '#9FD0FF' : '#FFE28A'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+      c.restore();
+    }
     function esquema(cn, t, o) {
+      const viva = !!spec.cena2_viva && cn === spec.cenas[1];
+      if (!viva) return esquemaBase(cn, t, o, 0, false);
       const e = cn.esquema; if (!e || typeof e !== 'object') return false;
-      const local = t - cn.ini, D = cn.fim - cn.ini;
-      const ent = U.saida(U.clamp(local / 0.25, 0, 1)), sai = U.clamp((local - (D - 0.2)) / 0.2, 0, 1);
+      const atr = Math.max(0, Number(cn.esq_atraso) || 0), local = t - cn.ini - atr;
+      if (local < 0) return false;
+      const D = Math.max(0.5, cn.fim - cn.ini - atr), ent = U.saida(U.clamp(local / 0.3, 0, 1));
+      const s = (1 + 0.08 * (1 - ent)) * (1 + 0.06 * U.suave(U.clamp(local / D, 0, 1)));
+      c.save(); c.translate(W / 2, H * 0.55); c.scale(s, s); c.translate(-W / 2, -H * 0.55);
+      const r = esquemaBase(cn, t, o, atr, true);
+      c.restore();
+      if (ent >= 0.98) bolhasVivas(local);
+      return r;
+    }
+    function esquemaBase(cn, t, o, atr, viva) {
+      const e = cn.esquema; if (!e || typeof e !== 'object') return false;
+      const local = t - cn.ini - atr, D = cn.fim - cn.ini - atr;
+      const ent = U.saida(U.clamp(local / (viva ? 0.3 : 0.25), 0, 1)), sai = U.clamp((local - (D - 0.2)) / 0.2, 0, 1);
       c.save(); c.globalAlpha = ent * (1 - sai * 0.0); c.drawImage(FUNDO_ESQ, 0, 0); c.restore();
+      if (viva) { c.save(); c.globalAlpha = ent; luzViva(local); c.restore(); }
       if (ent < 0.98) return true;
       const itens = (Array.isArray(e.itens) ? e.itens : []).slice(0, 4);
       const tj = (j) => local - ESQ_T0 - j * ESQ_DT;
@@ -1756,7 +1795,7 @@
       const ctaOn = t > (Number(spec.dur_s) || 0) - 2.8;
       if (!ctaOn) perigo(i, t, local);
       seloTempo(cn, t);
-      if (!esquema(cn, t, cenas[i])) cartaoNumero(cn, t);   // com esquema, o numero ja esta nele
+      if (!esquema(cn, t, cenas[i]) && !(cn.esquema && cenas[i].esqAtr > 0)) cartaoNumero(cn, t);   /* com esquema, o numero ja esta nele */
       U.cartaz(c, spec, t, { fonte: '84px "Lilita One", sans-serif', y: 170, fundo: '#FFD23F', borda: '#1B1B1B', cor: '#1B1B1B', altura_linha: 100, dur: 3.0 });
       U.ctaFinal(c, spec, t);
       U.legenda(c, spec, t, { fonte: '104px "Lilita One", sans-serif', y: H * 0.70, cor: '#FFFFFF', cor_ativa: '#FFD23F', contorno: 18, caixa: true, por_vez: 3 });

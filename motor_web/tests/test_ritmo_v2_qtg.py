@@ -32,7 +32,7 @@ class RitmoV2Test(unittest.TestCase):
         self.assertFalse(M._ritmo_v2({"estilo": "quiz", "ritmo_v2": True}))
 
     def test_master_aac_so_no_escala(self):
-        self.assertEqual(M.MASTER_AAC_ESTILOS, ("escala",))
+        self.assertEqual(M.MASTER_AAC_ESTILOS, ("escala", "lowpoly"))   # 17/12: o lowpoly (MINI) entrou
         self.assertEqual(M.MIN_TROCA_S["escala"], 3.8)
 
     def test_comprime_pausa_muda_e_anda_marcas(self):
