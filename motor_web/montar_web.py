@@ -160,6 +160,18 @@ PISO_QUIZ_S = (8.5, 9.5, 10.5, 11.5)
 CPS_LEITURA = 14.0      # caracteres por segundo que alguem le no celular
 PAUSA_NARRADO = 0.22
 MIN_TROCA_S = {"escala": 3.8, "lowpoly": 3.0}    # respiro entre cenas narradas (a voz nao emenda)
+# 16/12 (intervencao QTG, braco ee2-qtg-001): RITMO V2 -- so' no estilo escala com `spec.ritmo_v2` (a Regua liga no braco
+# teste). A queda do seg 5 vinha do piso de 3,8 s (cena 2 curta + silencio) e das pausas da voz ("Pero..."). Aqui: piso de
+# troca 1,6 s, respiro 0,12 s, pausa interna da voz no maximo 0,2 s e UM fator de atempo para o video (alvo 168 palavras/min,
+# 1,00..1,18 -- nunca desacelera; r2/r3 16/12: 172 e 1,32 -- com 1,18 as amostras ficaram em 136-153 e com 1,25 em 158-159, sempre no teto). Sem a flag (e nos outros estilos) nada muda.
+RITMO_V2 = {"min_troca_s": 1.6, "respiro_s": 0.12, "pausa_max_s": 0.2, "wpm_alvo": 172, "atempo_min": 1.0, "atempo_max": 1.32}
+# 16/12 (intervencao QTG, estudo de audio P1 "teste B"): estilos com a masterizacao ganho linear + limitador a 192 kHz,
+# conferida no MP4 depois do AAC. Os outros estilos seguem no `_masterizar` de sempre.
+MASTER_AAC_ESTILOS = ("escala",)
+
+
+def _ritmo_v2(spec):
+    return spec.get("estilo") == "escala" and bool(spec.get("ritmo_v2"))
 
 
 def _formato(estilo, preset=None):
@@ -275,6 +287,84 @@ def _masterizar_linear(mix, tmp, alvo):
     except Exception as e:                           # noqa: BLE001
         print(f"[web] master linear falhou ({e}); loudnorm")
         return None
+
+
+def _masterizar_aac(mudo, mix, saida, alvo_i=-14.0, tp_max=-1.5, voltas=5):
+    """16/12 (intervencao QTG; estudo de audio P1, "teste B"). O `_masterizar` (loudnorm linear=true, TP -2) cai sozinho
+    no modo DINAMICO quando o ganho estouraria o pico e o QTG saia a -15,8 LUFS; o alimiter a 48 kHz nao via os picos
+    entre amostras, que o AAC devolve. Aqui: ganho LINEAR ate' o alvo -> limitador a 192 kHz com teto -2,5 dBFS ->
+    AAC -> mede o MP4 (I e true peak). Pico acima de `tp_max`: baixa so' o teto; I fora de 0,3 LU: corrige o ganho.
+    Ate' `voltas` passadas. Grava `saida` e devolve (I, TP, voltas)."""
+    i0, _, _ = _medir_lufs(mix)
+    g, teto, i, tp = alvo_i - i0, tp_max - 0.6, None, None   # r2: teto -2,1 (com -2,5 o limitador comia o ganho: -14,4 em 4 voltas)
+    for volta in range(1, voltas + 1):
+        filtro = (f"volume={g:.2f}dB,aresample=192000,alimiter=limit={10 ** (teto / 20.0):.4f}:attack=1:release=50:level=0,"
+                  "aresample=48000")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mudo, "-i", mix, "-c:v", "copy", "-af", filtro,
+                        "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-shortest", saida], check=True)
+        i, _, tp = _medir_lufs(saida)
+        print(f"[web] master aac volta {volta}: {i:.1f} LUFS, pico {tp:.1f} dBTP (ganho {g:+.1f} dB, teto {teto:.1f})")
+        ok_tp, ok_i = tp <= tp_max, abs(i - alvo_i) <= 0.3
+        if ok_tp and ok_i:
+            break
+        if not ok_tp:
+            teto -= (tp - tp_max) + 0.2
+        elif tp < tp_max - 0.4:
+            teto = min(tp_max - 0.3, teto + (tp_max - 0.3 - tp))
+        if not ok_i:
+            g += 1.5 * (alvo_i - i)                          # o limitador devolve ~2/3 do ganho pedido
+    return i, tp, volta
+
+
+def _comprimir_pausas(wav, marcas, dur, maximo=0.16, piso_db=-38.0):
+    """16/12 (ritmo v2, QTG): encurta para `maximo` cada pausa INTERNA da voz que passe disso -- o Chatterbox para
+    ~0,3-0,8 s em "Pero..." e entre frases, e era isso (mais o piso de troca) que deixava o seg 4-6 mudo.
+    r2 (16/12, amostras ivc/ive): as marcas vem do whisper, que estica a palavra por cima da pausa (marcas coladas),
+    entao a pausa e' achada no PROPRIO audio: janelas de 5 ms com RMS abaixo do limiar (o menor entre `piso_db` e
+    p90 da fala - 28 dB, nunca abaixo de -50 dBFS). So' trecho mudo ENTRE som e som (a ponta final fica para o
+    `_acelerar`); o corte e' no meio da pausa e as marcas andam junto. Devolve (marcas, dur). Sem marcas, nao mexe."""
+    import numpy as np
+    if not marcas or len(marcas) < 2 or not os.path.exists(wav):
+        return marcas, dur
+    with wave.open(wav) as w:
+        p, sr = w.getparams(), w.getframerate()
+        x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2")
+    if p.nchannels != 1 or p.sampwidth != 2 or not len(x):
+        return marcas, dur
+    h = max(1, int(sr * 0.005)); nq = len(x) // h
+    if nq < 4:
+        return marcas, dur
+    q = x[:nq * h].astype(np.float32).reshape(nq, h) / 32768.0
+    db = 20 * np.log10(np.sqrt(np.mean(q ** 2, axis=1)) + 1e-9)
+    limiar = max(-50.0, min(float(piso_db), float(np.percentile(db, 90)) - 28.0))
+    mudo = db < limiar
+    cortes, i = [], 0
+    while i < nq:
+        if not mudo[i]:
+            i += 1
+            continue
+        j = i
+        while j < nq and mudo[j]:
+            j += 1
+        a, b = i * h / float(sr), j * h / float(sr)
+        if i > 0 and j < nq and b - a > maximo + 0.04:
+            cortes.append((a + maximo / 2.0, b - maximo / 2.0))
+        i = j
+    if not cortes:
+        return marcas, dur
+    partes, ant = [], 0
+    for c0, c1 in cortes:
+        partes.append(x[ant:int(round(c0 * sr))]); ant = int(round(c1 * sr))
+    partes.append(x[ant:])
+    y = np.concatenate(partes)
+    with wave.open(wav, "wb") as o:
+        o.setparams(p)
+        o.writeframes(y.astype("<i2").tobytes())
+
+    def anda(t):
+        return t - sum(min(c1, t) - c0 for c0, c1 in cortes if t > c0)
+    novas = [dict(m, inicio_s=round(anda(float(m["inicio_s"])), 3), fim_s=round(anda(float(m["fim_s"])), 3)) for m in marcas]
+    return novas, len(y) / float(sr)
 
 
 def _silencio(caminho, dur, sr=SFX.SR):
@@ -414,6 +504,7 @@ def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
     narrado = bool(spec.get("narrado"))
     fmt = fmt or {}
     rapido = spec.get("estilo") == "realce"
+    rv2 = _ritmo_v2(spec)
     fatores = []
     if narrado:
         from palito_v5 import sintetizar, juntar_com_respiro
@@ -432,6 +523,14 @@ def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
                             dur = d2
                 except Exception as e:                       # noqa: BLE001 -- aparar e' bonus, nunca derruba
                     print(f"[voz] cena {i}: nao aparei o inicio ({e})")
+                if rv2:
+                    try:
+                        marcas, d3 = _comprimir_pausas(wav, marcas, dur, RITMO_V2["pausa_max_s"])
+                        if d3 < dur - 0.01:
+                            print(f"[voz] cena {i}: ritmo v2, {dur - d3:.2f} s de pausa interna cortados")
+                        dur = d3
+                    except Exception as e:                   # noqa: BLE001 -- compressao e' bonus, nunca derruba
+                        print(f"[voz] cena {i}: nao comprimi as pausas ({e})")
             else:
                 marcas, dur = [], float(c.get("dur_s") or 1.5)
                 _silencio(wav, dur)
@@ -443,9 +542,13 @@ def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
             trechos = [(len(m), min(d, float(m[-1]["fim_s"]) + 0.05)) for _, m, d, tem in sintese if tem and m]
             f_video = fator_global(trechos, resp0, wps, float(fmt.get("atempo_min") or 0.92),
                                    float(fmt.get("atempo_max") or 1.35))
+        if rv2:
+            wps = RITMO_V2["wpm_alvo"] / 60.0
+            trechos = [(len(m), min(d, float(m[-1]["fim_s"]) + 0.05)) for _, m, d, tem in sintese if tem and m]
+            f_video = fator_global(trechos, RITMO_V2["respiro_s"], wps, RITMO_V2["atempo_min"], RITMO_V2["atempo_max"])
         for i, c in enumerate(cenas):
             wav, marcas, dur, tem = sintese[i]
-            if rapido and tem:
+            if (rapido or rv2) and tem:
                 try:
                     marcas, dur, f = _acelerar(wav, marcas, dur, wps, float(fmt.get("atempo_max") or 1.35), fator=f_video)
                     fatores.append(f)
@@ -459,12 +562,14 @@ def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
             if rapido:
                 # realce (01/12): a referencia emenda os planos -- respiro <= 0,08 s e sem piso de troca
                 resp = min(0.08, max(0.0, float(fmt.get("respiro_s", 0.06))))
+            if rv2:
+                resp = max(RITMO_V2["respiro_s"], RITMO_V2["min_troca_s"] - dur)
             c["ini"], c["fim"] = round(t, 3), round(t + dur + resp, 3)
             t = c["fim"]; faixas.append(wav); respiros.append(resp)
         voz = juntar_com_respiro(faixas, respiros, os.path.join(tmp, "voz.wav"), tmp)
         if fatores:
             n_pal = len(palavras)
-            print(f"[voz] realce: atempo {min(fatores):.2f}..{max(fatores):.2f}; "
+            print(f"[voz] {'ritmo v2' if rv2 else 'realce'}: atempo {min(fatores):.2f}..{max(fatores):.2f}; "
                   f"{n_pal} palavras em {t:.1f} s = {60.0 * n_pal / max(t, 0.1):.0f} palavras/min")
     else:
         if spec.get("estilo") == "quiz" and cenas:
@@ -759,10 +864,20 @@ def main():
     # 48 kHz/192k: a cama de faixa real (`trilha_biblioteca`) tem brilho acima
     # de 12 kHz que a saida a 24 kHz cortava.
     alvo_ln = fmt.get("loudnorm") or "loudnorm=I=-14:LRA=11:TP=-1.5"
-    mestre = _masterizar_linear(mix, tmp, alvo_ln) if fmt.get("master") == "linear" else None
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mudo, "-i", mestre or mix, "-c:v", "copy",
-                    "-af", "anull" if mestre else _masterizar(mix, alvo_ln, tp=_tp_do_estilo(est, fmt)), "-ar", "48000",
-                    "-c:a", "aac", "-b:a", "192k", "-shortest", a.saida], check=True)
+    feito = False
+    if est in MASTER_AAC_ESTILOS:
+        try:
+            par = dict(re.findall(r"(\w+)=(-?[\d.]+)", alvo_ln))
+            i_, tp_, v_ = _masterizar_aac(mudo, mix, a.saida, float(par.get("I", -14)), float(par.get("TP", -1.5)))
+            spec["master"] = {"versao": "aac-b-20261216", "lufs_i": round(i_, 2), "true_peak": round(tp_, 2), "voltas": v_}
+            feito = True
+        except Exception as e:                       # noqa: BLE001 -- cai na masterizacao de sempre
+            print(f"[web] master aac falhou ({e}); loudnorm de sempre")
+    if not feito:
+        mestre = _masterizar_linear(mix, tmp, alvo_ln) if fmt.get("master") == "linear" else None
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mudo, "-i", mestre or mix, "-c:v", "copy",
+                        "-af", "anull" if mestre else _masterizar(mix, alvo_ln, tp=_tp_do_estilo(est, fmt)), "-ar", "48000",
+                        "-c:a", "aac", "-b:a", "192k", "-shortest", a.saida], check=True)
     json.dump(spec, open(os.path.splitext(a.saida)[0] + "_spec_render.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"[web] ok {a.saida} ({spec['dur_s']:.1f} s)")
 

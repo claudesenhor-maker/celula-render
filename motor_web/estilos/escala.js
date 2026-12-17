@@ -652,13 +652,14 @@
       rg.cabeca.rotation.set(o.pitch + 0.1 * o.susto, o.yaw * (1 - o.acena), 0);
       rg.boca.scale.set(U.lerp(0.011, 0.03, o.boca), U.lerp(0.045, 0.03, o.boca), 0.012);
       // braco do lado do item: repouso / aponta / mao na testa / susto / aceno; o outro: repouso / susto
+      /* 16/12 (intervencao QTG r6): na troca de cena `mistura` interpola tambem o indice `a` (ex.: 2,5) e itens[2,5] nao existe -- com cena curta (ritmo v2) o braco ainda apontava no fim da anterior e o render caia (run 49912845758). Indice inteiro: igual ao de antes quando ja' era inteiro. */
       it.g.updateMatrixWorld(true);
       [1, -1].forEach((l) => {
         const br = rg.bracos[l], doLado = l === sx; const pesos = [], alvos = [], dicas = [];
         const pA = doLado ? o.aponta : 0, pT = doLado ? o.testa * (1 - pA) : 0, pW = l === 1 ? o.acena : 0, pS = o.susto * (1 - pW);
         const pR = Math.max(0, 1 - pA - pT - pW - pS);
         pesos.push(pR); alvos.push(br.H.clone()); dicas.push(_V(l, -0.3, -0.4));
-        if (pA > 0) { const it2 = itens[o.a], w = rg.tronco.localToWorld(br.S.clone()), alvoW = _V(it2.x - sx * it2.larg * 0.25, Math.max(it2.alt * 0.55, w.y), 0);
+        if (pA > 0) { const it2 = itens[Math.round(o.a)] || itens[o.a | 0], w = rg.tronco.localToWorld(br.S.clone()), alvoW = _V(it2.x - sx * it2.larg * 0.25, Math.max(it2.alt * 0.55, w.y), 0);
           const dl = rg.tronco.worldToLocal(alvoW).sub(br.S); dl.z = Math.max(dl.z, dl.length() * 0.15); dl.normalize(); dl.y = Math.min(dl.y, 0.8); dl.normalize();
           pesos.push(pA); alvos.push(br.S.clone().addScaledVector(dl, 0.33)); dicas.push(_V(0, -1, -0.3)); }
         if (pT > 0) { pesos.push(pT); alvos.push(_V(l * 0.02, 0.475, 0.125)); dicas.push(_V(l, 0.4, 0.1)); }
@@ -670,13 +671,57 @@
       });
     }
     const fmtM = (v) => (v >= 1000 ? (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' km' : v >= 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' m' : (v * 100).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' cm');
+    /* 16/12 (intervencao QTG, braco ee2-qtg-001 -- so' com spec.ritmo_v2): 2o e 3o PLANO na cena longa. Depois que o voo da
+       troca assenta, um corte seco para outro enquadramento do MESMO item (do outro lado e mais alto; depois mais perto do
+       lado de ca'), e a camera segue andando devagar. r4: 1o corte em 40% da cena (>=1 s), depois a cada 1,5 s; cena >=2,4 s (r3: ivc ficou em 19-19,6 trocas/min). As refs trocam a imagem 21-27 vezes por minuto; o QTG fazia ~14.
+       Nada muda sem a flag. Nao corta nos ultimos 3 s (cartao do CTA). */
+    function planoRitmo(cn, local, teaser, lado) {
+      if (!spec.ritmo_v2 || teaser) return null;
+      const D = cn.fim - cn.ini, t0 = Math.max(1.0, 0.4 * D), passo = 1.5, fimV = Number(spec.dur_s) || 1e9;
+      if (D < 2.4) return null;
+      let n = 0, tc = t0;
+      for (let x = t0; x < D - 0.8 && cn.ini + x < fimV - 3.0; x += passo) { if (local >= x) { n++; tc = x; } }
+      if (!n) return null;
+      const u = U.clamp((local - tc) / passo, 0, 1);
+      return n % 2 ? { ang: -lado * 0.5, dElev: 0.18, kd: 1.05 - 0.06 * u } : { ang: lado * 0.62, dElev: -0.04, kd: 0.95 - 0.05 * u };
+    }
+    /* r7 (16/12, so' com spec.ritmo_v2): folga do item na tela (cantos da base, cantos do topo e topo central projetados):
+       o menor entre borda esquerda/direita, topo abaixo do HUD (20%) e base acima da legenda (68%); negativo = sai do quadro. */
+    function folgaItem(it, cx, cy, miraY, d_, ang_, el_) {
+      const my = el_ > 0.01 ? U.lerp(miraY, 0, U.clamp(el_ / 0.4, 0, 1)) : miraY;
+      cam.position.set(cx + Math.sin(ang_) * d_ * Math.cos(el_), cy * 0.55 + d_ * Math.sin(el_), Math.cos(ang_) * d_ * Math.cos(el_));
+      cam.lookAt(cx, my, 0); cam.updateMatrixWorld(true);
+      let f = 1;
+      for (const [x3, y3] of [[it.x - it.larg * 0.5, 0], [it.x + it.larg * 0.5, 0], [it.x - it.larg * 0.5, it.alt], [it.x + it.larg * 0.5, it.alt], [it.x, it.alt]]) {
+        const v = new T.Vector3(x3, y3, 0).project(cam), sx = v.x * 0.5 + 0.5, sy = -v.y * 0.5 + 0.5;
+        f = Math.min(f, sx, 1 - sx, sy - 0.2, 0.68 - sy, v.z < 1 ? 1 : -1);
+      }
+      return f;
+    }
+    /* r7b (16/12, so' com spec.ritmo_v2): o enquadramento de sempre (quadroDe) deixa o item alto e estreito com o topo na borda
+       de cima -- a etiqueta dele fica fora do quadro a cena toda (ive r5: Torre Latinoamericana; igual sem a flag). Por item,
+       uma vez: o menor recuo (x1 a x1,9) que deixa o item com folga >= 6% (cabe a etiqueta acima do topo) no balanco normal
+       da camera. Interpolado em log na troca, como a distancia -- sem pulo. */
+    const kdFit = [];
+    function recuoItem(j) {
+      if (!spec.ritmo_v2 || !itens[j]) return 1;
+      if (kdFit[j] != null) return kdFit[j];
+      const B = quadroDe(j), r = itens[j].larg / Math.max(1e-6, itens[j].alt), el = U.clamp(0.17 + U.clamp((Math.log(r) - 1.2) / 2.4, 0, 0.75), 0, 0.9);
+      let melhor = 1, fm = -1e9;
+      for (const kd of [1, 1.1, 1.2, 1.35, 1.5, 1.7, 1.9]) {
+        const f = Math.min(...[-0.21, 0, 0.21].map((an) => folgaItem(itens[j], B.cx, B.cy, B.cy * 0.82, B.d * kd, an, el)));
+        if (f >= 0.06) { melhor = kd; fm = f; break; }
+        if (f > fm + 0.01) { fm = f; melhor = kd; }
+      }
+      kdFit[j] = melhor; return melhor;
+    }
     function quadro(t) {
       const { c: cn, i, k, local } = U.cenaEm(spec, t), a = idxAlvo(cn, i), ant = i > 0 ? idxAlvo(spec.cenas[i - 1], i - 1) : a;
       // 14/11 (dados: perde gente no comeco): GANCHO -- o video abre 0,6 s no MAIOR item, escondido atras de um "?" gigante,
       // e voa ate' o primeiro. Abre a pergunta que so' o fim responde.
       const teaser = i === 0 && itens.length > 2 && t < 1.3, ultimo = itens.length - 1;
       const A = teaser ? quadroDe(ultimo) : quadroDe(ant), B = quadroDe(a), q = teaser ? U.suave(U.clamp((t - 0.6) / 0.7, 0, 1)) : U.suave(U.clamp(k * 2.4, 0, 1));
-      let d = lerpLog(A.d, B.d, q), cx = U.lerp(A.cx, B.cx, q), cy = lerpLog(Math.max(1e-3, A.cy), Math.max(1e-3, B.cy), q);
+      let d = lerpLog(A.d * (teaser ? 1 : recuoItem(ant)), B.d * recuoItem(a), q), cx = U.lerp(A.cx, B.cx, q), cy = lerpLog(Math.max(1e-3, A.cy), Math.max(1e-3, B.cy), q);
       // 24/10: enquanto o cartaz do titulo esta' no alto (y 170 a ~430), o item cabe
       // na faixa livre entre ele e a legenda -- antes o cartaz cobria a cabeca da
       // pessoa e a etiqueta "PERSON 1.7 m". Depois a camera volta ao normal.
@@ -709,7 +754,19 @@
       // v2 05/11: item chato e largo (avião, pista, zona) visto do chão vira uma linha;
       // a câmera sobe em ângulo proporcional a largura/altura e mostra a ÁREA.
       const elevDe = (j) => { const it = itens[j]; if (!it) return 0; const r = it.larg / Math.max(1e-6, it.alt); return U.clamp((Math.log(r) - 1.2) / 2.4, 0, 0.75); };
-      const elev = U.clamp(0.17 + U.lerp(elevDe(ant), elevDe(a), q) + 0.32 * voo * U.clamp(salto / 1.5, 0.35, 1), 0, 0.9);
+      let elev = U.clamp(0.17 + U.lerp(elevDe(ant), elevDe(a), q) + 0.32 * voo * U.clamp(salto / 1.5, 0.35, 1), 0, 0.9);
+      const pv2 = planoRitmo(cn, local, teaser, lado);
+      if (pv2 && itens[a]) {
+        /* r7 (16/12): o 2o/3o plano nao pode perder o item da vez -- antes (amostras ive/ivc r5) o giro tirava o topo ou o
+           item inteiro do quadro e a etiqueta sumia. Mede a folga do item (cantos e topo projetados) no plano normal e no
+           novo; aceita o novo so' se ele nao piorar (ou ficar com folga >= 3%); senao tenta meio giro sem aproximar; senao fica no normal. */
+        const folga = (d_, ang_, el_) => folgaItem(itens[a], cx, cy, miraY, d_, ang_, el_);
+        const f0 = folga(d, ang, elev), op = [[pv2.kd, pv2.ang, pv2.dElev], [1, pv2.ang * 0.5, pv2.dElev * 0.5]];
+        for (const [kd, an, de] of op) {
+          const d2 = d * kd, a2 = an + 0.05 * Math.sin(local * 0.9), e2 = U.clamp(elev + de, 0.1, 0.9);
+          if (folga(d2, a2, e2) >= Math.min(f0, 0.03)) { d = d2; ang = a2; elev = e2; break; }
+        }
+      }
       if (elev > 0.01) { miraY = U.lerp(miraY, 0, U.clamp(elev / 0.4, 0, 1)); }
       cam.position.set(cx + Math.sin(ang) * d * Math.cos(elev) + Math.sin(t * 61) * treme * d, cy * 0.55 + d * Math.sin(elev) + Math.cos(t * 53) * treme * d, Math.cos(ang) * d * Math.cos(elev));
       horizonte.position.set(cam.position.x, 0, cam.position.z); horizonte.scale.setScalar(d);
@@ -745,6 +802,7 @@
       const comHud = !!(cn.hud && typeof cn.hud !== 'object');
       const yMin = spec.titulo && t < 3.4 ? 620 : comHud ? 590 : 330, postas = [];   // v4: o titulo vem antes do HUD
       // v5 (14/11, dono: "muitos detalhes um em cima do outro"): so' a etiqueta do item da vez e a do anterior
+      let caixaA = null;   /* r8: caixa da etiqueta do item da vez (a cota para embaixo dela, so' com ritmo_v2) */
       const ordem = teaser ? [] : [a, a - 1].filter((j) => j >= 0 && j < itens.length && !(j === a - 1 && pilhaQ && pilhaQ.vis > 0));   /* v12: com a pilha no quadro a contagem faz o papel da etiqueta do anterior */
       ordem.forEach((j) => {
         const it = itens[j];
@@ -762,7 +820,7 @@
         if (mini) { c.save(); c.fillStyle = 'rgba(255,255,255,0.92)'; c.beginPath(); c.moveTo(px - 16, by - 2); c.lineTo(px + 16, by - 2); c.lineTo(px, by + 30); c.closePath(); c.fill(); c.restore(); }
         const caixa = [bx - w1 / 2, by - hh, bx + w1 / 2, by];
         if (!destaque && postas.some((r) => caixa[0] < r[2] + 12 && caixa[2] > r[0] - 12 && caixa[1] < r[3] + 12 && caixa[3] > r[1] - 12)) { c.restore(); return; }
-        postas.push(caixa);
+        postas.push(caixa); if (destaque) caixaA = caixa;
         c.translate(bx, by); c.scale(ent, ent);
         c.textAlign = 'center'; c.textBaseline = 'bottom';
         U.rr(c, -w1 / 2, -hh, w1, hh, 22); c.fillStyle = destaque ? '#FFD23F' : 'rgba(255,255,255,0.85)'; c.fill();
@@ -787,15 +845,19 @@
         const x0 = (p0.x * 0.5 + 0.5) * W, y0 = (-p0.y * 0.5 + 0.5) * H, y1 = (-p1.y * 0.5 + 0.5) * H, x1 = (p1.x * 0.5 + 0.5) * W;
         const cresce = U.saida(U.clamp((local - 0.35) / 0.7, 0, 1)), alto = y0 - y1;
         if (cresce > 0 && alto > 40 && x0 > 20 && x0 < W - 20 && p0.z < 1) {
-          const yt = y0 - alto * cresce, xt = x0 + (x1 - x0) * cresce;
-          c.save(); c.strokeStyle = '#FFFFFF'; c.fillStyle = '#FFFFFF'; c.lineWidth = 6; c.shadowColor = 'rgba(0,0,0,0.55)'; c.shadowBlur = 8;
+          let yt = y0 - alto * cresce, xt = x0 + (x1 - x0) * cresce, topoOk = true;
+          /* r8 (16/12, intervencao QTG, so' com spec.ritmo_v2): com o recuo do r7 o item fica mais estreito que a etiqueta dele e a
+             regua subia POR CIMA do nome (revisor: ivc HYPERION, ive FLATIRON/KHALIFA). A regua para 14 px abaixo da etiqueta. */
+          if (spec.ritmo_v2 && caixaA && x0 > caixaA[0] - 16 && x0 < caixaA[2] + 16 && yt < caixaA[3] + 14) {
+            const yl = caixaA[3] + 14; xt = x0 + (x1 - x0) * U.clamp((y0 - yl) / Math.max(1, alto), 0, 1); yt = yl; topoOk = false; }
+          if (!spec.ritmo_v2 || y0 - yt >= 30) { c.save(); c.strokeStyle = '#FFFFFF'; c.fillStyle = '#FFFFFF'; c.lineWidth = 6; c.shadowColor = 'rgba(0,0,0,0.55)'; c.shadowBlur = 8;
           c.setLineDash([]); c.beginPath(); c.moveTo(x0, y0); c.lineTo(xt, yt); c.stroke();
           c.beginPath(); c.moveTo(x0 - 22, y0); c.lineTo(x0 + 22, y0); c.stroke();
           // marcas a cada 10% da altura
           for (let k = 1; k < 10; k++) { const yy = y0 - alto * k / 10; if (yy < yt) break; c.lineWidth = 3; c.beginPath(); c.moveTo(x0 - (k % 5 ? 8 : 16), yy); c.lineTo(x0 + (k % 5 ? 8 : 16), yy); c.stroke(); }
-          if (cresce > 0.98) { c.lineWidth = 6; c.beginPath(); c.moveTo(x1 - 22, y1); c.lineTo(x1 + 22, y1); c.stroke();
+          if (cresce > 0.98 && topoOk) { c.lineWidth = 6; c.beginPath(); c.moveTo(x1 - 22, y1); c.lineTo(x1 + 22, y1); c.stroke();
             c.beginPath(); c.moveTo(x1, y1 - 2); c.lineTo(x1 - 14, y1 + 24); c.lineTo(x1 + 14, y1 + 24); c.closePath(); c.fill(); }
-          c.restore();
+          c.restore(); }
         }
       }
       // v4: SELO "xN" -- quantas vezes o item da vez e' maior (ou menor) que o anterior; gira e assenta com mola
@@ -837,10 +899,14 @@
             c.save(); c.strokeStyle = '#FFD23F'; c.lineWidth = 7; c.shadowColor = 'rgba(0,0,0,0.55)'; c.shadowBlur = 8; c.setLineDash([22, 14]);
             c.beginPath(); c.moveTo(xa, ya); c.lineTo(xa + (xb - xa) * e, ya + (yb - ya) * e); c.stroke(); c.setLineDash([]);
             if (e > 0.95) {
-              const k2 = U.saida(U.clamp((local - 1.4) / 0.4, 0, 1)); c.lineWidth = 14; c.beginPath(); c.moveTo(xb, yb); c.lineTo(xb, yb + (yt - yb) * k2); c.stroke();
+              const k2 = U.saida(U.clamp((local - 1.4) / 0.4, 0, 1)), ytB = spec.ritmo_v2 && caixaA && xb > caixaA[0] - 16 && xb < caixaA[2] + 16 ? Math.min(yb, Math.max(yt, caixaA[3] + 14)) : yt; c.lineWidth = 14; c.beginPath(); c.moveTo(xb, yb); c.lineTo(xb, yb + (ytB - yb) * k2); c.stroke();   /* r8: idem, para embaixo da etiqueta */
               const dif = Math.abs(it.tam - pv.tam), txt = (rz > 1 ? '+' : '−') + fmtM(dif);
               c.font = '64px "Lilita One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(txt).width + 44, pop = U.mola(local - 1.5, 11);
-              const bx = U.clamp(xb - w / 2 - 26, w / 2 + 16, W - w / 2 - 16), by = U.clamp(Math.max(yb, yt) + 62, 400, H * 0.62);   /* abaixo da linha: em cima batia na etiqueta do item */
+              const bx = U.clamp(xb - w / 2 - 26, w / 2 + 16, W - w / 2 - 16);
+              let by = U.clamp(Math.max(yb, yt) + 62, 400, H * 0.62);   /* abaixo da linha: em cima batia na etiqueta do item */
+              if (spec.ritmo_v2) {   /* 16/12 (intervencao QTG r5, so' com a flag): com a camera mais perto a cota ainda cobria a etiqueta do item (amostra ivc4, HYPERION) -- desce para baixo da etiqueta */
+                for (const r of postas) { if (bx - w / 2 < r[2] + 10 && bx + w / 2 > r[0] - 10 && by - 44 < r[3] + 10 && by + 44 > r[1] - 10) by = Math.min(H * 0.64, r[3] + 58); }
+              }
               c.translate(bx, by); c.scale(pop, pop); c.shadowBlur = 0; U.rr(c, -w / 2, -44, w, 88, 24); c.fillStyle = '#FFD23F'; c.fill(); c.lineWidth = 5; c.strokeStyle = '#1B1B1B'; c.stroke(); c.fillStyle = '#1B1B1B'; c.fillText(txt, 0, 3);
             }
             c.restore();
