@@ -658,6 +658,14 @@
           const pos = Array.isArray(d.pos) && d.pos.length === 3 ? vet(d.pos, -30, 30, [0, 0, 0]) : (() => { const [x, z] = vet(d.pos, -30, 30, [0, 0, 0]); return [x, null, z]; })();
           if (pos[1] === null) pos[1] = o.terreno ? o.terreno.userData.alt(pos[0], pos[2]) : 0;
           if (d.modelo === 'pessoa') g.userData.ehPessoa = true;
+          /* 17/12 (intervencao MINI, so' com spec.audio_p4 ou spec.cena2_viva): 'nuvem' criada perto do chao e' vapor/fumaca da
+             historia -- era uma massa branca solida (parecia pedra/neve) que tapava o protagonista. Vira vapor translucido e cresce
+             no maximo 1,3x. */
+          if (d.modelo === 'nuvem' && (spec.audio_p4 || spec.cena2_viva) && pos[1] < 3) {
+            const mv = new T.MeshLambertMaterial({ color: '#F4F7FA', transparent: true, opacity: 0.42, depthWrite: false });
+            g.traverse((q) => { if (q.isMesh) { q.material = mv; q.castShadow = false; } });
+            g.userData.vapor = true;
+          }
           g.position.set(pos[0], pos[1], pos[2]);
           const esc = num(d.escala, 0.05, 30, 1); g.scale.setScalar(esc);
           g.rotation.y = (num(d.giro, -360, 360, 0) * Math.PI) / 180;
@@ -677,7 +685,7 @@
           const de = num(a.de, 0, 1, 0), ate = Math.max(de + 0.01, num(a.ate, 0, 1, 1)), q = U.suave((k - de) / (ate - de));
           if (a.mover) { const m = vet(a.mover, -40, 40, [0, 0, 0]); px += m[0] * q; py += m[1] * q; pz += m[2] * q; }
           if (a.girar) { const g2 = vet(a.girar, -20, 20, [0, 0, 0]); rx += g2[0] * q * Math.PI * 2; ry += g2[1] * q * Math.PI * 2; rz += g2[2] * q * Math.PI * 2; }
-          if (a.escalar != null) s *= U.lerp(1, num(a.escalar, 0, 30, 1), q);
+          if (a.escalar != null) s *= U.lerp(1, g.userData.vapor ? Math.min(1.3, num(a.escalar, 0, 30, 1)) : num(a.escalar, 0, 30, 1), q);
           if (a.surgir) { s *= U.mola(Math.max(0, k - de) * 3, 10); if (k < de) vis = false; }
           if (a.sumir && k > ate) vis = false;
           if (a.pulsar && k >= de && k <= ate) s *= 1 + 0.08 * Math.sin(t * 9);
