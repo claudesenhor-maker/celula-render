@@ -1195,7 +1195,8 @@
       /* 17/12 cena 2 viva (MINI, braco ee2-mini-001): a cena 2 nao tem plano quase parado ('perto', 'baixo') nem corte seco no
          meio -- a camera anda a cena inteira (zoom_in por padrao) e a consequencia aparece em acao. */
       const viva2 = !!spec.cena2_viva && iCena === 1 && !o.globo;
-      if (viva2 && ['zoom_in', 'orbita', 'sobrevoo', 'zoom_out', 'lateral'].indexOf(cam0) < 0) cam0 = 'zoom_in';
+      if (viva2 && ['zoom_in', 'orbita', 'sobrevoo', 'zoom_out', 'lateral'].indexOf(cam0) < 0) cam0 = 'orbita';
+      if (viva2 && acao === 'cresce') cam0 = 'zoom_out';   /* quem cresce nao pode ter a camera chegando perto (cabeca saia do quadro) */
       if (!viva2 && !o.globo && !o.interior && D > 3.2 && local > D * 0.52) cam0 = cam0 === 'perto' ? 'orbita' : 'perto';
       if (!viva2 && !o.globo && o.interior && D > 3.2 && local > D * 0.52) cam0 = cam0 === 'perto' ? 'lateral' : 'perto';
       // v3: a camera ficava a 19 m -- gente com 15% da altura do quadro e metade de ceu/mar vazio. Agora ~14 m (25%).
@@ -1671,6 +1672,7 @@
       p.updateMatrixWorld(true); _pe.set(0, 0, 0); _ca.set(0, 2.6, 0); p.localToWorld(_pe); p.localToWorld(_ca); _pe.project(cam); _ca.project(cam);
       const yPe = (1 - _pe.y) / 2 * H, yCa = (1 - _ca.y) / 2 * H, xC = (_pe.x + _ca.x) / 4 * W + W / 2;
       const h = U.clamp((yPe - yCa) * 1.22, 300, H), w = h * INS.w / INS.h, y0 = (yPe + yCa) / 2 - h / 2 - h * 0.04;
+      o.insetOk = (yPe - yCa) * 1.22 <= H * 0.95 && yCa > 0 && yPe < H;   /* cena 2 viva: boneco cortado (cresceu, saiu do quadro) nao vai para o quadrinho */
       const g = INSET.getContext('2d'); g.clearRect(0, 0, INSET.width, INSET.height); g.drawImage(gl, xC - w / 2, y0, w, h, 0, 0, INSET.width, INSET.height);
     }
     function quadrinho(local) {
@@ -1747,9 +1749,9 @@
           c.save(); c.translate(250, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 105, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,0.1)'; c.fill(); c.lineWidth = 8; c.strokeStyle = COR_ICONE[it.icone] || '#FFF'; c.stroke();
           c.save(); c.scale(70, 70); c.fillStyle = c.strokeStyle = COR_ICONE[it.icone] || '#FFF'; c.lineWidth = 0.15; (ICONES_ESQ[it.icone] || ICONES_ESQ.alerta)(c); c.restore(); c.restore();
           c.save(); c.globalAlpha = U.clamp(q / 0.25, 0, 1); c.font = '70px "Lilita One", sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#FFF';
-          const ls = U.linhas(c, String(it.texto || '').toUpperCase(), 560).slice(0, 2); ls.forEach((l, k) => c.fillText(l, 400, y + (k - (ls.length - 1) / 2) * 76)); c.restore(); });
+          const ls = U.linhas(c, String(it.texto || '').toUpperCase(), 560).slice(0, viva && passo >= 240 ? 3 : 2); ls.forEach((l, k) => c.fillText(l, 400, y + (k - (ls.length - 1) / 2) * 76)); c.restore(); });   /* cena 2 viva: 3a linha (antes cortava 'EL CALOR ABLANDA EL') */
       }
-      if (o && o.esqInset) quadrinho(local);
+      if (o && o.esqInset && (!viva || o.insetOk)) quadrinho(local);
       return true;
     }
     // O CARTAO DO NUMERO: conta de 0 ate o valor em 0,7 s, com mola na entrada.
