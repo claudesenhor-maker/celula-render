@@ -1257,6 +1257,21 @@
       else if (o.esqInset) { ang = 0.25 + 0.08 * Math.sin(t * 0.3); dist = 8.5; alt = 2.6; alvoY = 1.3; }   /* v11: infografico -- plano de corpo inteiro do boneco para o quadrinho do canto */
       // empurrao de entrada: a cena chega 10% mais perto e assenta (substitui o flash)
       dist *= 1 - 0.1 * (1 - U.saida(U.clamp(local / 0.5, 0, 1)));
+      /* MINI_FIX (D7, revisao interna 17/12): na orbita da 2a metade da cena a camera passava por tras de um figurante parado
+         e ele tapava o protagonista (mG cena 3). A camera freia suave antes de alinhar figurante e protagonista. Sem estado
+         entre quadros e sem salto: o limite so' depende das posicoes de base e o freio e' exponencial (derivada continua). */
+      if (MINI_FIX && !o.globo && !o.interior && !o.esqInset && alt < 8 && o.prot && o.prot === o.gente[0] && o.gente.length > 1) {
+        const md = MODO[acao] || ['parado', 'parado'];
+        if (md[0] !== 'anda' && md[0] !== 'corre' && md[1] !== 'anda' && md[1] !== 'corre') {
+          const wr = (x) => Math.atan2(Math.sin(x), Math.cos(x)), px = o.prot.userData.x0, pz = o.prot.userData.z0, base = 0.5 * Math.sin(t * 0.21), w = 0.25;
+          o.gente.slice(1).forEach((q) => {
+            const dx = q.userData.x0 - px, dz = q.userData.z0 - pz, r = Math.hypot(dx, dz); if (r < 0.3) return;
+            const phi = Math.atan2(dx, dz), s0 = Math.asin(Math.min(0.99, 0.7 / r)), b0 = wr(base - phi), lado = b0 < 0 ? 1 : -1;
+            const d = b0 + (ang - base), x = lado * d + s0 + w;
+            if (x > 0) ang += (-lado * s0 - lado * w * Math.exp(-x / w)) - d;
+          });
+        }
+      }
       // 14/11 (dono: imagens nao centralizadas): a camera girava em volta de (0,0) e o protagonista fica em z=1,6 -- com o giro
       // ele escorregava para o lado. Agora a camera sempre mira o protagonista.
       const foco = !o.globo ? (o.gente && o.gente[0] ? o.gente[0].userData.z0 : 1.6) : 0;
@@ -1817,7 +1832,12 @@
         c.beginPath(); c.arc(cx, cy, 30, 0, Math.PI * 2); c.fillStyle = '#FFF'; c.fill();
         fonte(120); c.fillStyle = '#FFD23F'; c.fillText(Math.round((Number(e.valor) || 0) * q) + (e.unidade ? ' ' + e.unidade : '%'), cx, cy + 130);
       } else if (itens.length) {   // passos: linhas grandes com icone, texto e seta para baixo
-        const n = itens.length, passo = Math.min(300, 880 / n), y0 = 640 - (n - 1) * passo / 2 + 150;
+        const n = itens.length, passo = Math.min(300, 880 / n); let y0 = 640 - (n - 1) * passo / 2 + 150;
+        /* MINI (so' com cena 2 viva, revisao interna 17/12): com a 3a linha o 1o item subia por baixo do quadrinho do canto
+           ('LA CAPSAICINA' cortada no mK2); o bloco desce o que faltar para o texto ficar abaixo do quadrinho. */
+        if (viva && o && o.esqInset && o.insetOk) { c.save(); c.font = '70px "Lilita One", sans-serif';
+          const nl = Math.min(U.linhas(c, String(itens[0].texto || '').toUpperCase(), 560).length, passo >= 240 ? 3 : 2); c.restore();
+          const topo = y0 - (nl - 1) * 38 - 40, minY = INS.y + INS.h + 24; if (topo < minY) y0 += minY - topo; }
         itens.forEach((it, j) => { const q = tj(j); if (q < 0) return; const s = U.mola(q, 10), y = y0 + j * passo;
           if (j > 0) { const k = U.saida(U.clamp(q / 0.25, 0, 1)); c.save(); c.globalAlpha = k; c.fillStyle = '#FFFFFF'; c.beginPath(); const ya = y - passo / 2 + 10 * k;
             c.moveTo(250 - 28, ya - 22); c.lineTo(250 + 28, ya - 22); c.lineTo(250, ya + 18); c.closePath(); c.fill(); c.restore(); }
