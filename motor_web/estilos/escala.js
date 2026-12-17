@@ -802,6 +802,7 @@
       const comHud = !!(cn.hud && typeof cn.hud !== 'object');
       const yMin = spec.titulo && t < 3.4 ? 620 : comHud ? 590 : 330, postas = [];   // v4: o titulo vem antes do HUD
       // v5 (14/11, dono: "muitos detalhes um em cima do outro"): so' a etiqueta do item da vez e a do anterior
+      let caixaA = null;   /* r8: caixa da etiqueta do item da vez (a cota para embaixo dela, so' com ritmo_v2) */
       const ordem = teaser ? [] : [a, a - 1].filter((j) => j >= 0 && j < itens.length && !(j === a - 1 && pilhaQ && pilhaQ.vis > 0));   /* v12: com a pilha no quadro a contagem faz o papel da etiqueta do anterior */
       ordem.forEach((j) => {
         const it = itens[j];
@@ -819,7 +820,7 @@
         if (mini) { c.save(); c.fillStyle = 'rgba(255,255,255,0.92)'; c.beginPath(); c.moveTo(px - 16, by - 2); c.lineTo(px + 16, by - 2); c.lineTo(px, by + 30); c.closePath(); c.fill(); c.restore(); }
         const caixa = [bx - w1 / 2, by - hh, bx + w1 / 2, by];
         if (!destaque && postas.some((r) => caixa[0] < r[2] + 12 && caixa[2] > r[0] - 12 && caixa[1] < r[3] + 12 && caixa[3] > r[1] - 12)) { c.restore(); return; }
-        postas.push(caixa);
+        postas.push(caixa); if (destaque) caixaA = caixa;
         c.translate(bx, by); c.scale(ent, ent);
         c.textAlign = 'center'; c.textBaseline = 'bottom';
         U.rr(c, -w1 / 2, -hh, w1, hh, 22); c.fillStyle = destaque ? '#FFD23F' : 'rgba(255,255,255,0.85)'; c.fill();
@@ -844,15 +845,19 @@
         const x0 = (p0.x * 0.5 + 0.5) * W, y0 = (-p0.y * 0.5 + 0.5) * H, y1 = (-p1.y * 0.5 + 0.5) * H, x1 = (p1.x * 0.5 + 0.5) * W;
         const cresce = U.saida(U.clamp((local - 0.35) / 0.7, 0, 1)), alto = y0 - y1;
         if (cresce > 0 && alto > 40 && x0 > 20 && x0 < W - 20 && p0.z < 1) {
-          const yt = y0 - alto * cresce, xt = x0 + (x1 - x0) * cresce;
-          c.save(); c.strokeStyle = '#FFFFFF'; c.fillStyle = '#FFFFFF'; c.lineWidth = 6; c.shadowColor = 'rgba(0,0,0,0.55)'; c.shadowBlur = 8;
+          let yt = y0 - alto * cresce, xt = x0 + (x1 - x0) * cresce, topoOk = true;
+          /* r8 (16/12, intervencao QTG, so' com spec.ritmo_v2): com o recuo do r7 o item fica mais estreito que a etiqueta dele e a
+             regua subia POR CIMA do nome (revisor: ivc HYPERION, ive FLATIRON/KHALIFA). A regua para 14 px abaixo da etiqueta. */
+          if (spec.ritmo_v2 && caixaA && x0 > caixaA[0] - 16 && x0 < caixaA[2] + 16 && yt < caixaA[3] + 14) {
+            const yl = caixaA[3] + 14; xt = x0 + (x1 - x0) * U.clamp((y0 - yl) / Math.max(1, alto), 0, 1); yt = yl; topoOk = false; }
+          if (!spec.ritmo_v2 || y0 - yt >= 30) { c.save(); c.strokeStyle = '#FFFFFF'; c.fillStyle = '#FFFFFF'; c.lineWidth = 6; c.shadowColor = 'rgba(0,0,0,0.55)'; c.shadowBlur = 8;
           c.setLineDash([]); c.beginPath(); c.moveTo(x0, y0); c.lineTo(xt, yt); c.stroke();
           c.beginPath(); c.moveTo(x0 - 22, y0); c.lineTo(x0 + 22, y0); c.stroke();
           // marcas a cada 10% da altura
           for (let k = 1; k < 10; k++) { const yy = y0 - alto * k / 10; if (yy < yt) break; c.lineWidth = 3; c.beginPath(); c.moveTo(x0 - (k % 5 ? 8 : 16), yy); c.lineTo(x0 + (k % 5 ? 8 : 16), yy); c.stroke(); }
-          if (cresce > 0.98) { c.lineWidth = 6; c.beginPath(); c.moveTo(x1 - 22, y1); c.lineTo(x1 + 22, y1); c.stroke();
+          if (cresce > 0.98 && topoOk) { c.lineWidth = 6; c.beginPath(); c.moveTo(x1 - 22, y1); c.lineTo(x1 + 22, y1); c.stroke();
             c.beginPath(); c.moveTo(x1, y1 - 2); c.lineTo(x1 - 14, y1 + 24); c.lineTo(x1 + 14, y1 + 24); c.closePath(); c.fill(); }
-          c.restore();
+          c.restore(); }
         }
       }
       // v4: SELO "xN" -- quantas vezes o item da vez e' maior (ou menor) que o anterior; gira e assenta com mola
@@ -894,7 +899,7 @@
             c.save(); c.strokeStyle = '#FFD23F'; c.lineWidth = 7; c.shadowColor = 'rgba(0,0,0,0.55)'; c.shadowBlur = 8; c.setLineDash([22, 14]);
             c.beginPath(); c.moveTo(xa, ya); c.lineTo(xa + (xb - xa) * e, ya + (yb - ya) * e); c.stroke(); c.setLineDash([]);
             if (e > 0.95) {
-              const k2 = U.saida(U.clamp((local - 1.4) / 0.4, 0, 1)); c.lineWidth = 14; c.beginPath(); c.moveTo(xb, yb); c.lineTo(xb, yb + (yt - yb) * k2); c.stroke();
+              const k2 = U.saida(U.clamp((local - 1.4) / 0.4, 0, 1)), ytB = spec.ritmo_v2 && caixaA && xb > caixaA[0] - 16 && xb < caixaA[2] + 16 ? Math.min(yb, Math.max(yt, caixaA[3] + 14)) : yt; c.lineWidth = 14; c.beginPath(); c.moveTo(xb, yb); c.lineTo(xb, yb + (ytB - yb) * k2); c.stroke();   /* r8: idem, para embaixo da etiqueta */
               const dif = Math.abs(it.tam - pv.tam), txt = (rz > 1 ? '+' : '−') + fmtM(dif);
               c.font = '64px "Lilita One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(txt).width + 44, pop = U.mola(local - 1.5, 11);
               const bx = U.clamp(xb - w / 2 - 26, w / 2 + 16, W - w / 2 - 16);
