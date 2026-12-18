@@ -493,6 +493,32 @@ def fator_global(trechos, respiro, wps_alvo, minimo=0.92, maximo=1.35):
 # 30/11: MERGULHO -- a linha do tempo sai dos ITENS (o roteiro nao tem cenas): unidade 2,0 s, cada objeto
 # 2,0-2,6 s (salto maior, cena maior) e o fecho 3,6 s. Igual a `MERGULHO.linhaDoTempo` (estilos/mergulho.js).
 MERGULHO_UNIDADE_S, MERGULHO_FINAL_S = 2.0, 3.6
+# 18/12 (intervencao Size Dive, SD-2, ee2-sd-002): `spec.mergulho_unidade_s` (opcional) encurta SO' a cena da unidade
+# (o 1o salto vem mais cedo), entre 1,2 e 2,0 s. Sem a chave = 2,0 s, o video de sempre. Igual a `durUnidade` do js.
+MERGULHO_UNIDADE_MIN_S = 1.2
+# Com a mesma chave, o master linear do mergulho mira -14 LUFS (meta geral) em vez dos -13,5 do estilo: so' o ganho
+# linear medido muda (-0,5 dB); o limitador de pico e' o mesmo e trabalha menos, o crescendo fica.
+MERGULHO_SD_ALVO_I = -14.0
+
+
+def _unidade_mergulho_s(spec):
+    try:
+        v = float(spec.get("mergulho_unidade_s") or 0)
+    except (TypeError, ValueError):
+        v = 0.0
+    if not v > 0:
+        return MERGULHO_UNIDADE_S
+    return round(max(MERGULHO_UNIDADE_MIN_S, min(MERGULHO_UNIDADE_S, v)), 3)
+
+
+def _alvo_master_mergulho(spec, est, alvo_ln):
+    """O loudnorm-alvo do master linear: so' o mergulho COM `mergulho_unidade_s` troca o I para MERGULHO_SD_ALVO_I
+    (e anota `spec.master`); qualquer outro caso devolve `alvo_ln` intacto."""
+    if est != "mergulho" or not spec.get("mergulho_unidade_s"):
+        return alvo_ln
+    novo = re.sub(r"\bI=-?[\d.]+", f"I={MERGULHO_SD_ALVO_I:g}", alvo_ln)
+    spec["master"] = {"versao": "linear-sd-20261218", "alvo": novo}
+    return novo
 # r2 (01/12): o limitador do master come ~1/3 da faixa dinamica; -7 dB dava LRA 1,8-3,6 (ref.: 4,8)
 MERGULHO_CRESCENDO_DB = 12.0
 
@@ -501,7 +527,7 @@ def _cenas_mergulho(spec):
     import math
     un = spec.get("unidade") or {}
     ant = float(un.get("tamanho_m") or 0.005)
-    cenas = [{"acao": "unidade", "item": 0, "dur_s": MERGULHO_UNIDADE_S}]
+    cenas = [{"acao": "unidade", "item": 0, "dur_s": _unidade_mergulho_s(spec)}]
     j = 0
     for it in spec.get("itens") or []:
         try:
@@ -1077,6 +1103,7 @@ def main():
         except Exception as e:                       # noqa: BLE001 -- cai na masterizacao de sempre
             print(f"[web] master aac falhou ({e}); loudnorm de sempre")
     if not feito:
+        alvo_ln = _alvo_master_mergulho(spec, est, alvo_ln)
         mestre = _masterizar_linear(mix, tmp, alvo_ln) if fmt.get("master") == "linear" else None
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mudo, "-i", mestre or mix, "-c:v", "copy",
                         "-af", "anull" if mestre else _masterizar(mix, alvo_ln, tp=_tp_do_estilo(est, fmt)), "-ar", "48000",
