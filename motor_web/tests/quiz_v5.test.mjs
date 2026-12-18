@@ -102,3 +102,20 @@ test('v5: sem fonte de emoji as mecanicas novas caem nas antigas (nao quebra)', 
   const { m } = await rodar(specV5(cenas, { semente: 'sem-fonte', fim_s: 0.6 }), false);
   assert.deepEqual(m.info().rodadas.map((r) => r.modo), ['grade', 'grade', 'grade']);
 });
+
+/* 18/12 reteste 1 (D2): spec numero (odd/specs/numero.json) = [letra, numero, letra]; a 3a (BOSS) repetia 'letra' e caia em 'cor' (facil) */
+test('v5: mecanica repetida no BOSS vira mecanica dificil (nunca cor) e o video nao repete mecanica -- caso numero', async () => {
+  const dificeis = ['sem_pedaco', 'numero', 'expressao', 'espelhado', 'letra', 'primo'];
+  for (const semente of ['0dd50000-0000-4000-8000-000000017dec', 'numero-a', 'numero-b', 'numero-c', 'numero-d']) {
+    const cenas = [{ acao: 'nivel', mecanica: 'letra', base: 'C', diferente: 'G', tempo_s: 3.5 }, { acao: 'nivel', mecanica: 'numero', base: '891', diferente: '819', tempo_s: 4 },
+      { acao: 'nivel', mecanica: 'letra', base: 'm', diferente: 'rn', tempo_s: 4.5 }];
+    for (const fontes of [true, false]) {
+      const { m } = await rodar(specV5(cenas, { semente, fim_s: 0.6, cta_comentario: 'COMMENT YOUR SCORE: 0/3?' }), fontes);
+      const mecs = m.info().rodadas.map((r) => r.mec);
+      assert.equal(mecs[0], 'letra'); assert.equal(mecs[1], 'numero');
+      assert.notEqual(mecs[2], 'cor', semente + ' ' + fontes + ': BOSS caiu em cor ' + mecs);
+      assert.ok(dificeis.includes(mecs[2]), semente + ': ' + mecs);
+      assert.equal(new Set(mecs).size, mecs.length, 'repetiu mecanica: ' + mecs);
+    }
+  }
+});

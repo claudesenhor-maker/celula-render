@@ -317,7 +317,13 @@
           m = pool.find((x) => !usadas.has(x)) || 'cor';
         }
         if (!emoji) m = { expressao: 'letra', primo: 'cor', diferencas: 'cor', contagem: 'cor', memoria: 'letra' }[m] || m;
-        if (usadas.has(m)) m = MECANICAS.map((x) => (emoji ? x : ({ expressao: 'letra', primo: 'cor' }[x] || x))).find((x) => !usadas.has(x)) || m;
+        if (usadas.has(m)) {
+          /* 18/12 reteste 1 (D2): mecanica repetida -> substituta do tier dificil (o BOSS/ultima rodada usa o mais dificil), nunca 'cor' depois da R1, sem repetir */
+          const tier = i > 0 && i === cenas.length - 1 ? POOL.length - 1 : Math.min(i, POOL.length - 1);
+          const r2 = R('mec_troca' + i), troca = (x) => (emoji ? x : ({ expressao: 'letra', primo: 'cor' }[x] || x));
+          const cands = embaralhar(POOL[tier], r2).concat(embaralhar(POOL[Math.max(tier - 1, 0)], r2), embaralhar(MECANICAS, r2)).map(troca);
+          m = cands.find((x) => !usadas.has(x) && (i === 0 || x !== 'cor')) || cands.find((x) => !usadas.has(x)) || m;
+        }
         usadas.add(m);
         return m;
       });
