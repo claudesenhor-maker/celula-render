@@ -102,3 +102,21 @@ test('mergulho no Chrome: fontes, determinismo e contador legivel', {timeout: 12
   assert(r.fim >= 18 && r.fim <= 45);
  } finally { await b.close(); }
 });
+
+test('mergulho SD-2: mergulho_unidade_s encurta so a unidade, py == js; sem a chave = linha de hoje', () => {
+ const {M} = carregar();
+ const hoje = M.linhaDoTempo(SPEC), sd = M.linhaDoTempo({...SPEC, mergulho_unidade_s: 1.4});
+ assert.equal(hoje[0].fim, 2.0); assert.equal(sd[0].fim, 1.4);
+ assert.equal(sd[1].ini, 1.4, 'o 1o salto comeca em 1,4 s');
+ assert.equal(sd.length, hoje.length);
+ sd.forEach((c, i) => { if (i) { assert(Math.abs((c.fim - c.ini) - (hoje[i].fim - hoje[i].ini)) < 0.002, 'cena ' + i); assert(Math.abs(c.ini - (hoje[i].ini - 0.6)) < 0.002); } });
+ assert.equal(M.durUnidade({}), 2.0); assert.equal(M.durUnidade({mergulho_unidade_s: 'x'}), 2.0); assert.equal(M.durUnidade({mergulho_unidade_s: 0}), 2.0);
+ assert.equal(M.durUnidade({mergulho_unidade_s: 0.5}), 1.2); assert.equal(M.durUnidade({mergulho_unidade_s: 3}), 2.0);
+ assert.deepEqual(M.linhaDoTempo({...SPEC, mergulho_unidade_s: null}), hoje);
+ let py;
+ try { py = JSON.parse(execFileSync('python3', ['-c', 'import json,sys;sys.path.insert(0,sys.argv[1]);from montar_web import _cenas_mergulho;s=json.loads(sys.argv[2]);print(json.dumps([_cenas_mergulho(dict(s,mergulho_unidade_s=v)) for v in (1.4,0.5,3,None)]))', raiz, JSON.stringify(SPEC)], {encoding: 'utf8', cwd: raiz, stdio: ['ignore', 'pipe', 'ignore']})); } catch (e) { py = null; }
+ if (py) {
+  assert.equal(py[0][0].dur_s, 1.4); assert.equal(py[1][0].dur_s, 1.2); assert.equal(py[2][0].dur_s, 2.0); assert.equal(py[3][0].dur_s, 2.0);
+  py[0].forEach((c, i) => { assert.equal(c.acao, sd[i].acao); assert(Math.abs(c.dur_s - (sd[i].fim - sd[i].ini)) < 0.002, 'cena ' + i); });
+ }
+});

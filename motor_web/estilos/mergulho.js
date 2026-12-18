@@ -98,6 +98,12 @@
 
   /* ---------- linha do tempo (igual ao montar_web._cenas_mergulho) ---------- */
   const DUR_UNIDADE = 2.0, DUR_FINAL = 3.6;
+  /* 18/12 (Size Dive SD-2, ee2-sd-002): spec.mergulho_unidade_s encurta so a cena da unidade (1,2-2,0 s); sem a chave = 2,0 */
+  function durUnidade(spec) {
+    const v = Number(spec && spec.mergulho_unidade_s);
+    if (!(v > 0)) return DUR_UNIDADE;
+    return Math.round(Math.max(1.2, Math.min(DUR_UNIDADE, v)) * 1000) / 1000;
+  }
   function durItem(ratio) { return Math.max(2.0, Math.min(2.6, 2.0 + 0.1 * Math.log10(Math.max(1, ratio)))); }
   function objetos(spec) {
     const un = spec.unidade || {};
@@ -115,7 +121,8 @@
   function linhaDoTempo(spec) {
     const obs = objetos(spec), cenas = [];
     let t = 0;
-    cenas.push({ ini: 0, fim: DUR_UNIDADE, acao: 'unidade', item: 0 }); t = DUR_UNIDADE;
+    const du = durUnidade(spec);
+    cenas.push({ ini: 0, fim: du, acao: 'unidade', item: 0 }); t = du;
     for (let j = 1; j < obs.length; j++) {
       const d = Math.round(durItem(obs[j].tamanho_m / obs[j - 1].tamanho_m) * 1000) / 1000;
       cenas.push({ ini: Math.round(t * 1000) / 1000, fim: Math.round((t + d) * 1000) / 1000, acao: 'item', item: j }); t += d;
@@ -896,5 +903,5 @@
   }
 
   const M = typeof MOTORES !== 'undefined' ? MOTORES : (G.MOTORES = G.MOTORES || {});
-  M.mergulho = { criar, formatar, linhaDoTempo, contagem, objetos, fontes: ['80px Anton', '600 40px Oswald'] };
+  M.mergulho = { criar, formatar, linhaDoTempo, durUnidade, contagem, objetos, fontes: ['80px Anton', '600 40px Oswald'] };
 })(typeof window !== 'undefined' ? window : globalThis);
