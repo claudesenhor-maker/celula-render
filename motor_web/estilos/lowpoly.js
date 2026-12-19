@@ -102,6 +102,56 @@
     return pedida;
   }
 
+  /* >>> MINI_V2 (19/12, intervencao MINI-V, so' com spec.mini_tela_v2): texto x tela. As pistas do MINI eram ingles/portugues
+     e prefixos sem fim de palavra: 'te lavas' virava vulcao, 'chia seca' virava seca, 'agua oxigenada' virava sem_ar, e os
+     verbos espanhois (encoge, hincha, inunda, fondo de la alberca...) nao batiam, entao a acao virava 'mostra'. Este bloco
+     e' copiado tal qual pela Regua Web (n8n), que roda acaoCoerenteV2 antes de aprovar o roteiro. */
+  const PISTAS_V2 = Object.assign({}, PISTAS_MINI, {
+    erupcao: /\b(volcan\w*|volc[a\u00e1]n\w*|erupt\w*|erup\w*|magma\b|vulc\w*)|(?<!\b(?:te|se|me|nos|le|les)\s)\blava\b(?!\s+(?:la|las|el|los|lo|tu|tus|su|sus|mi|mis|con|bien|ropa|platos)\b)/i,
+    sem_ar: /\b(oxygen\b|breathless|can'?t breathe|suffocat\w*|air (runs out|disappear\w*|vanish\w*)|no air\b|sem ar\b|sin aire\b|falta de aire|te (?:quedas|quedes) sin aire|asfixi\w*|sufoc\w*|ahog\w*|no (?:puedes|puede|pod\u00e9s|podes|consigues) respirar|dej\w* de respirar|sin ox\u00edgeno|sin oxigeno|sem oxig\u00eanio)/i,
+    seca: /\b(drain|drained|dry|dried|dries|vanish\w* ocean|ocean\w* vanish|no (more )?water|empty (sea|ocean)|seafloor|sea floor|secou\b|secar\w*|esvazi\w*|se (?:seca|secan|sec\u00f3|seco|secaron)\b|sequ\u00eda|sequia|se vac\u00eda\w*|se vacia\w*)/i,
+    inunda: new RegExp(PISTAS_BASE.inunda.source + '|\\b(inund\\w*|bajo (?:el|del) agua|sumerg\\w*|hund\\w*|bucea\\w*|buce\\u00f3|fondo de (?:la|una|el|un) (?:alberca|piscina|pileta|mar|lago|r\\u00edo|rio)|metros de agua|metros bajo|se llena\\w* de agua|entra\\w* (?:el )?agua|agua (?:fr\\u00eda |fria )?(?:te )?entra)', 'i'),
+    encolhe: /\b(shrink\w*|shrunk|miniature|encolh\w*|encog\w*|encoj\w*|se achic\w*)/i,
+    cresce: /\b(grow(s|ing)?\b|grew|giant|cresc\w*|crec\w*|gigante|hinch\w*|se agranda\w*|se infla\w*)/i,
+    congela: new RegExp(PISTAS_BASE.congela.source + '|\\b(enfr\\u00ed\\w*|enfri\\w*|hel(?:ad|ar)\\w*|hiel\\w*|escarcha\\w*)', 'i'),
+    derrete: new RegExp(PISTAS_BASE.derrete.source + '|\\b(derrit\\w*)', 'i'),
+    chove: /\b(rain(s|ed|ing|fall|storm|y)?|downpour|monsoon|chuva|chove|lluvia\w*|llueve\w*|llov\w*)\b/i,
+    explode: new RegExp(PISTAS_BASE.explode.source + '|\\b(estall\\w*|revient\\w*|revent\\w*)', 'i'),
+    incendio: new RegExp(PISTAS_BASE.incendio.source + '|\\b(fuego\\b|llamas?\\b|humo\\b)', 'i'),
+  });
+  /* antonimo: quem rouba/absorve/tira calor ESFRIA (7fc64b72 'absorba calor' virava esquenta num video de frio) */
+  const ANTONIMO_CALOR_V2 = /\b(roba\w*|rob\u00f3|absorb\w*|quita\w*|saca\w*|chupa\w*|pierde\w*|extrae\w*)\b([^.]{0,20})\bcalor\b/gi;
+  function acaoCoerenteV2(cn, i) {
+    const txt = String(cn.texto || '').replace(ANTONIMO_CALOR_V2, (m0, v, meio) => v + meio + 'enfr\u00eda');
+    return acaoCoerente(Object.assign({}, cn, { texto: txt }), i, PISTAS_V2);
+  }
+  /* cenario: o comodo vem da pista; a pista e' procurada tambem na premissa/pergunta e no texto do esquema (3b81e752:
+     'cocina' so' na pergunta e no esquema virava cidade). 'piscina' e' o interior novo (boneco e camera submersos). */
+  const CEN_PISTAS_V2 = [
+    ['areia_movedica', /(arena movediza|areia movedi[c\u00e7]a|quicksand)/i],
+    ['piscina', /\b(albercas?|piscinas?|piletas?|swimming pools?|pool)\b/i],
+    ['cozinha', /\b(cocinas?|cozinhas?|kitchens?|hornos?|fornos?|ovens?|estufas?|fog[a\u00e3]o|stoves?|microondas|micro-ondas|microwaves?|harina|farinha|flour|sart[e\u00e9]n|frigideira|frying pan|nevera|geladeira|fridge|ollas?|cacerolas?|hervidor|licuadora|freidora|tostador\w*|alacena|refrigerador|fregadero|panela de press[a\u00e3]o)\b/i],
+  ];
+  const GENERICOS_V2 = { praia: 1, oceano: 1, cidade: 1, campo: 1, deserto: 1 };
+  function pistaCenV2(txt) { for (const [c, re] of CEN_PISTAS_V2) if (re.test(txt)) return c; return null; }
+  function textoEsquemaV2(cn) {
+    const es = cn && cn.esquema && typeof cn.esquema === 'object' ? cn.esquema : null;
+    if (!es) return '';
+    return [es.titulo, es.texto].concat((Array.isArray(es.itens) ? es.itens : []).map((it) => it && (it.texto || it.rotulo))).filter(Boolean).join(' ');
+  }
+  function textoVideoV2(spec) {
+    const md = spec.metadados || {};
+    return [spec.titulo, spec.pergunta, spec.premissa, md.premissa, md.pergunta].concat(spec.cenas.map((c) => c.texto), spec.cenas.map(textoEsquemaV2)).filter(Boolean).join(' | ');
+  }
+  function cenarioDaCenaV2(cn, spec) {
+    const proprio = pistaCenV2(String(cn.texto || ''));
+    if (proprio) return proprio;
+    const vid = pistaCenV2(textoVideoV2(spec));
+    if (vid && (!cn.cenario || GENERICOS_V2[cn.cenario])) return vid;
+    return cn.cenario || 'cidade';
+  }
+  /* <<< MINI_V2 */
+
   // O NUMERO DA FRASE: "70 degrees Celsius" -> "70°C"; "86%" -> "86%".
   const UNID = [
     [/^(%|percent|por cento)/i, '%'], [/^(°\s?c|degrees? celsius|celsius|graus celsius|graus)/i, '°C'],
@@ -168,6 +218,7 @@
     const T = window.THREE;
     /* 17/12 (intervencao MINI): consertos de enquadramento (D2-D6 da revisao) so' com as chaves que a Regua grava no MINI. */
     const MINI_FIX = !!(spec.audio_p4 || spec.cena2_viva);
+    const MINI_V2 = !!spec.mini_tela_v2;   /* 19/12 MINI-V: pistas em espanhol, cenario pela pista e piscina */
     const c = tela.getContext('2d'), W = spec.w, H = spec.h;
     const gl = document.createElement('canvas'); gl.width = W; gl.height = H;
     const R = new T.WebGLRenderer({ canvas: gl, antialias: true, preserveDrawingBuffer: true });
@@ -720,6 +771,7 @@
     const CEN_VIDEO = pistaDe([spec.titulo].concat(spec.cenas.map((c) => c.texto)).join(' | '));
     const GENERICOS = { praia: 1, oceano: 1, cidade: 1, campo: 1, deserto: 1 };
     function cenarioDaCena(cn) {
+      if (MINI_V2) return cenarioDaCenaV2(cn, spec);
       const proprio = pistaDe(String(cn.texto || ''));
       if (proprio) return proprio;
       if (CEN_VIDEO && (!cn.cenario || GENERICOS[cn.cenario])) return CEN_VIDEO;
@@ -750,6 +802,28 @@
       const lamp = new T.Mesh(new T.ConeGeometry(0.45, 0.4, 10, 1, true), M('#2B2B2B')); lamp.position.set(0, 5.1, -0.5); g.add(lamp);
       const lb = brilho('rgba(255,225,160,1)', 2.2); lb.position.set(0, 4.85, -0.5); g.add(lb);
       g.userData = { alt: () => 0, bocas, interior: true };
+      return g;
+    }
+    /* 19/12 MINI-V (so' com spec.mini_tela_v2): PISCINA, interior submerso. Fundo e paredes de azulejo, raias, escada; a agua
+       (caixa larga, aberta para a camera) ja' cobre o boneco, a camera fica dentro dela e a nevoa azul faz o 'debaixo d'agua'. */
+    function piscina(r) {
+      const g = new T.Group();
+      const piso = new T.Group();
+      for (let i = -6; i < 6; i++) for (let j = -5; j < 14; j++) { const q = new T.Mesh(caixaGeo(1, 0.1, 1), M((i + j) % 2 ? '#BFE6F2' : '#A6D8EA')); q.position.set(i + 0.5, -0.05, j + 0.5); piso.add(q); }
+      g.add(piso);
+      for (let j = -4; j < 13; j += 4) { const raia = new T.Mesh(caixaGeo(0.3, 0.02, 3.2), M('#1F4E79')); raia.position.set(0, 0.01, j + 1.6); g.add(raia); }
+      const az = M('#D6F0F8'), az2 = M('#C2E6F2');
+      const fundo = new T.Mesh(caixaGeo(12, 6, 0.3), az); fundo.position.set(0, 3, -3.6); g.add(fundo);
+      const lado = new T.Mesh(caixaGeo(0.3, 6, 18), az2); lado.position.set(-5.6, 3, 5.2); g.add(lado);
+      const lado2 = new T.Mesh(caixaGeo(0.3, 6, 18), az2); lado2.position.set(5.6, 3, 5.2); g.add(lado2);
+      const borda = new T.Mesh(caixaGeo(12, 0.2, 0.6), M('#F4F1EA')); borda.position.set(0, 3.0, -3.3); g.add(borda);
+      [-2.6, 2.6].forEach((x) => { const b = new T.Mesh(caixaGeo(1.6, 0.12, 0.12), M('#1F4E79')); b.position.set(x, 2.2, -3.42); g.add(b); });
+      const inox = M('#C9CED3');
+      [-0.35, 0.35].forEach((x) => { const h = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 3.4, 6), inox); h.position.set(3.6 + x, 1.7, -3.25); g.add(h); });
+      for (let k = 0; k < 5; k++) { const d = new T.Mesh(caixaGeo(0.7, 0.06, 0.18), inox); d.position.set(3.6, 0.5 + k * 0.6, -3.25); g.add(d); }
+      const agua = new T.Mesh(caixaGeo(11.2, 4, 18.4), new T.MeshLambertMaterial({ color: '#3C9BD6', transparent: true, opacity: 0.32, side: T.DoubleSide, depthWrite: false }));
+      agua.position.set(0, 0.4, 5.4); agua.userData.nivel0 = 2.4; g.add(agua);
+      g.userData = { alt: () => 0, bocas: [], interior: true, agua };
       return g;
     }
     function enfeitar(cen, r, sobre, o) {
@@ -894,10 +968,11 @@
         const solS = brilho('rgba(255,230,160,1)', 9); solS.position.set(-26, 10, -30); sc.add(solS); o.solS = solS;
         sol.position.set(-20, 8, 14);
       } else {
-        const interior = cen === 'cozinha';
+        const interior = cen === 'cozinha' || (MINI_V2 && cen === 'piscina');
         const fogo = /(fuego|fogo|fire|llama|chama|explo|incend)/i.test(String(cn.texto || '') + ' ' + String(spec.titulo || ''));
-        const tr = interior ? cozinha(r, fogo) : terreno(cen === 'oceano' ? 'praia' : cen, r); sc.add(tr); o.terreno = tr; o.interior = interior;
-        if (interior) { sc.background = new T.Color('#F2D7A6'); o.bocas = tr.userData.bocas; }
+        const tr = interior ? (cen === 'piscina' ? piscina(r) : cozinha(r, fogo)) : terreno(cen === 'oceano' ? 'praia' : cen, r); sc.add(tr); o.terreno = tr; o.interior = interior;
+        if (interior) { sc.background = new T.Color(cen === 'piscina' ? '#5BB8E0' : '#F2D7A6'); o.bocas = tr.userData.bocas; }
+        if (tr.userData && tr.userData.agua) { o.agua = tr.userData.agua; o.piscina = true; sc.fog = new T.Fog(new T.Color('#5BB8E0'), 5, 24); }   /* MINI-V piscina */
         else sc.fog = new T.Fog(new T.Color(CEU[hora][1]), 30, 70);
         // v3: o sol era um borrao que estourava o quadro; menor e mais suave
         const solS = brilho(hora === 'noite' ? 'rgba(220,230,255,1)' : 'rgba(255,240,190,1)', hora === 'noite' ? 2.2 : 2.6); solS.material.opacity = 0.6; if (!interior) sc.add(solS); o.solS = interior ? null : solS;
@@ -943,7 +1018,7 @@
           chaoLongo.rotation.x = -Math.PI / 2; chaoLongo.position.y = 0.02; sc.add(chaoLongo); o.chaoLongo = chaoLongo;
           if (sc.fog) { sc.fog.near = 22; sc.fog.far = 95; }
         }
-        if (!marAberto && (cen === 'oceano' || cen === 'praia' || acao === 'inunda' || acao === 'seca' || acao === 'derrete')) {
+        if (!marAberto && !o.piscina && (cen === 'oceano' || cen === 'praia' || acao === 'inunda' || acao === 'seca' || acao === 'derrete')) {
           const nivel0 = cen === 'oceano' || cen === 'praia' || acao === 'seca' ? 0.18 : -0.6;
           const ag = new T.Mesh(new T.CylinderGeometry(RAIO + 0.02, RAIO + 0.02, 4, 48, 1), new T.MeshLambertMaterial({  color: '#3C9BD6', transparent: true, opacity: 0.82 }));
           ag.userData.nivel0 = nivel0; sc.add(ag); o.agua = ag;
@@ -1040,7 +1115,7 @@
       return o;
     }
 
-    spec.cenas.forEach((cn, i) => { cn.acaoV2 = acaoCoerente(cn, i, MINI_FIX ? PISTAS_MINI : null); cn.hudV2 = hudDaCena(cn); cn.tempoV2 = tempoDaCena(cn); });
+    spec.cenas.forEach((cn, i) => { cn.acaoV2 = MINI_V2 ? acaoCoerenteV2(cn, i) : acaoCoerente(cn, i, MINI_FIX ? PISTAS_MINI : null); cn.hudV2 = hudDaCena(cn); cn.tempoV2 = tempoDaCena(cn); });
     const cenas = spec.cenas.map(montar);
 
     // T524: um insert do objeto real da primeira cena; a camera e fixa por 1,2 s.
@@ -1254,6 +1329,7 @@
       if (o.interior) { dist = Math.min(dist, 9.5); alt = Math.min(alt, 4.2); ang = U.clamp(ang, -0.45, 0.6); alvoY = 1.4; }   // cozinha: dentro do comodo
       if (o.esqInset && o.esqAtr > 0) { const wI = U.suave(U.clamp((local - o.esqAtr) / 0.3, 0, 1));   /* cena 2 viva: o plano do quadrinho so' quando o infografico entra */
         ang = U.lerp(ang, 0.25 + 0.08 * Math.sin(t * 0.3), wI); dist = U.lerp(dist, 8.5, wI); alt = U.lerp(alt, 2.6, wI); alvoY = U.lerp(alvoY, 1.3, wI); }
+      if (o.piscina) { alt = Math.min(alt, 1.9); alvoY = Math.min(alvoY, 1.2); }   /* MINI-V: a camera fica debaixo d'agua */
       else if (o.esqInset) { ang = 0.25 + 0.08 * Math.sin(t * 0.3); dist = 8.5; alt = 2.6; alvoY = 1.3; }   /* v11: infografico -- plano de corpo inteiro do boneco para o quadrinho do canto */
       // empurrao de entrada: a cena chega 10% mais perto e assenta (substitui o flash)
       dist *= 1 - 0.1 * (1 - U.saida(U.clamp(local / 0.5, 0, 1)));
@@ -1326,7 +1402,7 @@
       if (o.agua) {
         const n0 = o.agua.userData.nivel0;
         let nivel = n0 + Math.sin(t * 1.4) * 0.04;
-        if (acao === 'inunda') nivel = U.lerp(-0.6, 2.4, U.suave(k));
+        if (acao === 'inunda' && !o.piscina) nivel = U.lerp(-0.6, 2.4, U.suave(k));
         if (acao === 'seca') nivel = U.lerp(1.3, -2.2, U.suave(U.clamp((k - 0.08) * 1.25, 0, 1)));
         if (acao === 'derrete') nivel = U.lerp(-0.6, 1.1, U.suave(k));
         o.agua.position.y = nivel - 2; o.agua.userData.nivel = nivel;
@@ -1381,7 +1457,7 @@
         if (acao === 'gravidade_zero') { y += U.saida(k) * (2.2 + j * 0.5); p.rotation.x = 0.3 * Math.sin(t * 0.7 + j) * U.saida(k); p.rotation.z = 0.22 * Math.sin(t * 0.5 + j * 2) * U.saida(k); }   /* v11: balanca no ar (girava sem parar) */
         if (acao === 'para_de_girar' && k > 0.3) { x += (k - 0.3) * 3.2; p.rotation.z = -0.6 * U.saida((k - 0.3) / 0.7); }
         if (acao === 'vento') { x += Math.sin(t * 3 + j) * 0.05 + 0.25; p.rotation.z = -0.25; }
-        if (acao === 'inunda' && o.agua) y = Math.max(y, o.agua.userData.nivel - 1.4);
+        if (acao === 'inunda' && o.agua && !o.piscina) y = Math.max(y, o.agua.userData.nivel - 1.4);
         if (o.poca && j === 0) y -= 0.35 + 0.5 * U.suave(k);   // v3: quem esta na areia movedica afunda
         if (acao === 'impacto' && k > 0.6) { p.rotation.x = -U.saida((k - 0.6) / 0.2) * 1.3; }
         p.position.set(x, y, z);
