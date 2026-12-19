@@ -123,7 +123,10 @@
   const ANTONIMO_CALOR_V2 = /\b(roba\w*|rob\u00f3|absorb\w*|quita\w*|saca\w*|chupa\w*|pierde\w*|extrae\w*)\b([^.]{0,20})\bcalor\b/gi;
   function acaoCoerenteV2(cn, i) {
     const txt = String(cn.texto || '').replace(ANTONIMO_CALOR_V2, (m0, v, meio) => v + meio + 'enfr\u00eda');
-    return acaoCoerente(Object.assign({}, cn, { texto: txt }), i, PISTAS_V2);
+    const a = acaoCoerente(Object.assign({}, cn, { texto: txt }), i, PISTAS_V2);
+    /* reteste 1 D1: encolhe/cresce de um objeto sem objeto criado na cena nao tem o que escalar -> mostra */
+    if ((a === 'encolhe' || a === 'cresce') && !alvoEscalaV2(cn, a)) { console.log('[lowpoly] cena ' + i + ": '" + a + "' sem sujeito pessoa nem objeto criado -> 'mostra'"); return 'mostra'; }
+    return a;
   }
   /* cenario: o comodo vem da pista; a pista e' procurada tambem na premissa/pergunta e no texto do esquema (3b81e752:
      'cocina' so' na pergunta e no esquema virava cidade). 'piscina' e' o interior novo (boneco e camera submersos). */
@@ -157,6 +160,52 @@
     const vid = pistaCenV2(semSimileV2(textoVideoV2(spec)));
     if (vid && (!cn.cenario || GENERICOS_V2[cn.cenario])) return vid;
     return cn.cenario || 'cidade';
+  }
+  /* >>> reteste 1 (19/12, portao 1 D1/D3/D5; so' com spec.mini_tela_v2). D1: 'tu jabon se encoge' / 'la chia se hincha' e'
+     o OBJETO que muda, nao o boneco: encolhe/cresce so' escala a pessoa quando o sujeito e' a pessoa ('te encoges', 'creces',
+     'se te hincha'); com sujeito objeto escala o objeto criado da cena e, sem objeto criado, vira 'mostra' (a Regua pede
+     correcao). */
+  const PESSOA_SUJ_V2 = /\b(?:te|me|nos)\s+(?:\w+\s+)?(?:encog|encoj|achic|hinch|agrand|infl|crec|shrink|grow)\w*|\b(?:encog|encoj|achic|hinch|agrand|infl)\w*(?:te|me)\b|\bcrec(?:es|er[a\u00e1]s|er\u00edas|erias|iste|emos)\b|\b(?:you|t\u00fa)\s+(?:\w+\s+)?(?:shrink|grow|encog|crec)\w*|\btu cuerpo\b|\btus? (?:brazos?|piernas?|manos?|pies|dedos?|cabeza|cara|barriga|est[o\u00f3]mago|lengua|labios?|ojos?|panza|pancita)\b/i;
+  function sujeitoPessoaV2(txt) { return PESSOA_SUJ_V2.test(String(txt || '')); }
+  function temObjetoV2(cn) { return (Array.isArray(cn && cn.criar) ? cn.criar : []).some((d) => d && typeof d === 'object' && d.modelo !== 'pessoa'); }
+  /* 'pessoa' | 'objeto' (escala o objeto criado) | null (encolhe/cresce sem objeto: nao escala ninguem) */
+  function alvoEscalaV2(cn, acao) {
+    if (acao !== 'encolhe' && acao !== 'cresce') return null;
+    if (sujeitoPessoaV2(cn && cn.texto)) return 'pessoa';
+    return temObjetoV2(cn) ? 'objeto' : null;
+  }
+  /* D3: classe de escala do objeto criado (o LLM nao da nome: modelo pronto ou a frase). */
+  const VEICULO_V2 = /\b(carros?|coches?|autos?|autom[o\u00f3]vil\w*|cami[o\u00f3]n\w*|camionetas?|autob[u\u00fa]s\w*|micro(?:b[u\u00fa]s)?|taxis?|t[a\u00e1]xis?|cars?|trucks?|bus(?:es)?|vans?)\b/i;
+  const GRANDE_V2 = /\b(refrigerador\w*|neveras?|heladeras?|hornos?|estufas?|microondas|lavadoras?|secadoras?|camas?|mesas?|sof[a\u00e1]s?|roperos?|tinas?|ba\u00f1eras?|regaderas?|fridges?|ovens?|beds?|tables?)\b/i;
+  function classeCriadoV2(d, txt) {
+    if (!d || typeof d !== 'object' || d.modelo === 'pessoa') return 'pessoa';
+    if (d.modelo === 'carro') return 'veiculo';
+    if (d.modelo) return 'pronto';
+    const t0 = semSimileV2(txt);
+    if (GRANDE_V2.test(t0)) return 'grande';
+    return 'mao';
+  }
+  /* fator que leva a maior dimensao do objeto para a faixa da classe (alturaP = altura do boneco) */
+  function fatorEscalaV2(classe, dimMax, alturaP) {
+    if (!(dimMax > 0) || !(alturaP > 0)) return 1;
+    if (classe === 'mao') { const r = dimMax / alturaP; return r > 0.4 ? 0.4 / r : r < 0.22 ? 0.22 / r : 1; }
+    if (classe === 'veiculo') { const r = dimMax / alturaP; return r < 1.5 ? 1.6 / r : 1; }
+    return 1;
+  }
+  const DENTRO_VEICULO_V2 = /\b(?:dentro|adentro)\s+(?:de\s+)?(?:del|de la|de un|de una|el|la|tu|su)?\s*(?:carros?|coches?|autos?|cami[o\u00f3]n|camioneta|autob[u\u00fa]s|taxi)\b|\ben (?:el|tu|su|un) (?:carro|coche|auto|cami[o\u00f3]n|autob[u\u00fa]s|taxi)\b|\binside (?:the|a|your) (?:car|truck|bus)\b/i;
+  function dentroVeiculoV2(txt) { return DENTRO_VEICULO_V2.test(String(txt || '')); }
+  /* D2: objeto de rosto (goggles, gafas...) no gancho vai NO rosto do boneco */
+  const VESTIVEL_V2 = /\b(goggles|gogles|gafas|lentes|anteojos|careta|m[a\u00e1]scaras?|visor|antifaz|cubrebocas|tapabocas|glasses|mask)\b/i;
+  function vestivelV2(txt) { return VESTIVEL_V2.test(String(txt || '')); }
+  /* D5: cota de cenario generalizada. ultimos = cenarios dos videos anteriores, o mais novo primeiro. Cidade: no maximo 1 em
+     cada 3 (regra v1). Outros: nao repete o anterior e nao aparece de novo se ja saiu 2x nos ultimos 3. */
+  function cotaCenarioV2(cen, ultimos) {
+    const u = Array.isArray(ultimos) ? ultimos : [];   /* sem filter: video antigo sem cenario nao empurra os outros */
+    if (!cen) return null;
+    if (cen === 'cidade') return u.slice(0, 2).indexOf('cidade') >= 0 ? 'cidade em 1 de cada 3' : null;
+    if (u[0] === cen) return 'igual ao anterior';
+    if (u.slice(0, 3).filter((x) => x === cen).length >= 2) return '2 dos ultimos 3';
+    return null;
   }
   /* <<< MINI_V2 */
 
@@ -757,6 +806,7 @@
         const u = g.userData.criado; let px = u.base.x, py = u.base.y, pz = u.base.z, rx = u.giro.x, ry = u.giro.y, rz = u.giro.z, s = u.esc, vis = true;
         const frente = g === o.prot && o.esqInset;
         if (frente) ry = deFrente(px, pz);
+        if (g === o.rostoV2) { px += o.prot.position.x - o.prot.userData.x0; py += o.prot.position.y - (o.prot.userData.y0 || 0); pz += o.prot.position.z - o.prot.userData.z0; }   /* reteste 1 D2: os goggles acompanham o rosto */
         if (g.userData.ehPessoa) atuar(g, o, cn, t, k, local, g === o.prot, (MODO[o.acao] || ['parado'])[g === o.prot ? 0 : 1], px, py, pz, ry);   /* v3: a pessoa criada pela IA tambem se mexe; v11: atua pela frase */
         u.anim.forEach((a) => {
           const de = num(a.de, 0, 1, 0), ate = Math.max(de + 0.01, num(a.ate, 0, 1, 1)), q = U.suave((k - de) / (ate - de));
@@ -767,8 +817,69 @@
           if (a.sumir && k > ate) vis = false;
           if (a.pulsar && k >= de && k <= ate) s *= 1 + 0.08 * Math.sin(t * 9);
         });
+        if (o.escalaObjV2 && o.escalaObjV2.g === g && !o.escalaObjV2.ja) s *= U.lerp(1, o.escalaObjV2.fator, U.saida(k));   /* reteste 1 D1: quem encolhe/cresce e' o objeto */
         g.position.set(px, py, pz); g.rotation.set(rx, ry, rz); g.scale.setScalar(Math.max(0.0001, s)); g.visible = vis;
       });
+    }
+
+    /* reteste 1 MINI-V (so' com spec.mini_tela_v2), depois do MINI_FIX que tira objeto da frente do boneco:
+       D3 escala por classe (objeto de mao 0,22..0,4 da altura do boneco; veiculo >= 1,5 de comprimento, atras do boneco);
+       'dentro del carro' poe o objeto de mao no meio do veiculo e deixa a carroceria translucida;
+       D2 gancho: objeto de rosto (goggles) vai NO rosto e a cena 1 abre em close do objeto;
+       D1 encolhe/cresce de objeto: escolhe o objeto que escala (o que ja tem 'escalar', senao o menor). */
+    function ajustarCriadosV2(o, cn, idx, globo) {
+      const lista = Array.isArray(cn.criar) ? cn.criar.slice(0, 12) : [];
+      const txt = String(cn.texto || '') + (idx === 0 ? ' | ' + String(spec.titulo || '') : '');
+      const txtDentro = String(cn.texto || '') + ' | ' + String(spec.titulo || '');
+      const caixa = (g) => { g.updateMatrixWorld(true); return new T.Box3().setFromObject(g); };
+      let alturaP = 2.45;
+      if (o.prot) { const bp = caixa(o.prot); if (!bp.isEmpty()) alturaP = Math.max(0.5, bp.max.y - bp.min.y); }
+      const objs = [];
+      o.criados.forEach((g) => {
+        if (g.userData.ehPessoa || g.userData.vapor) return;
+        const d = lista[o.criados.indexOf(g)] || {};
+        const bx = caixa(g); if (bx.isEmpty()) return;
+        const sz = bx.getSize(new T.Vector3()), dimMax = Math.max(sz.x, sz.y, sz.z);
+        const classe = classeCriadoV2(d, txt), f = fatorEscalaV2(classe, dimMax, alturaP);
+        const u = g.userData.criado;
+        if (f !== 1) { u.esc *= f; g.scale.setScalar(u.esc); const b2 = caixa(g); if (b2.min.y < u.base.y) { g.position.y += u.base.y - b2.min.y; u.base.y = g.position.y; } }
+        objs.push({ g, d, classe, dim: dimMax * f });
+      });
+      const px = o.prot ? o.prot.position.x : 0, pz = o.prot ? o.prot.position.z : 1.6;
+      const veic = objs.find((x) => x.classe === 'veiculo'), maos = objs.filter((x) => x.classe === 'mao');
+      if (veic) {
+        const bv = caixa(veic.g);
+        if (bv.min.x < px + 0.6 && bv.max.x > px - 0.6 && bv.min.z < pz + 0.6 && bv.max.z > pz - 0.6) {
+          const dz = bv.max.z - (pz - 0.7); veic.g.position.z -= dz; veic.g.userData.criado.base.z -= dz;
+        }
+        if (maos.length && dentroVeiculoV2(txtDentro)) {
+          const b2 = caixa(veic.g), c = b2.getCenter(new T.Vector3());
+          maos.forEach((m, j) => { const u = m.g.userData.criado, bm = caixa(m.g);
+            m.g.position.set(c.x + (j - (maos.length - 1) / 2) * 0.5, b2.min.y + (b2.max.y - b2.min.y) * 0.35 + (m.g.position.y - bm.min.y), c.z); u.base.copy(m.g.position); });
+          veic.g.traverse((q) => { if (q.isMesh && q.material) { q.material = q.material.clone(); q.material.transparent = true; q.material.opacity = 0.42; q.material.depthWrite = false; q.userData.op0 = 0.42; q.userData.tr0 = true; q.userData.dw0 = false; } });
+          o.dentroV2 = true;
+        }
+      }
+      if (idx === 0 && o.prot && o.prot === o.gente[0] && vestivelV2(txt) && maos.length) {
+        const m = maos[0], u = m.g.userData.criado, s = o.prot.scale.x || 1, bm = caixa(m.g), sz = bm.getSize(new T.Vector3());
+        const f = (0.62 * s) / Math.max(0.05, sz.x); u.esc *= f; m.g.scale.setScalar(u.esc); m.g.rotation.set(0, 0, 0); u.giro.set(0, 0, 0);
+        const b2 = caixa(m.g), c = b2.getCenter(new T.Vector3());
+        m.g.position.x += px - c.x; m.g.position.y += (o.prot.userData.y0 || 0) + 2.08 * s - c.y; m.g.position.z += pz + 0.36 * s - b2.min.z;
+        u.base.copy(m.g.position); u.anim = []; o.rostoV2 = m.g;
+      }
+      const ac = cn.acaoV2;
+      if (alvoEscalaV2(cn, ac) === 'objeto' && objs.length) {
+        const cands = objs.filter((x) => x.g !== o.rostoV2 && x.classe !== 'veiculo');
+        const escs = (x) => (x.g.userData.criado.anim || []).filter((a) => a && a.escalar != null).map((a) => Number(a.escalar));
+        const forte = cands.find((x) => escs(x).some((e) => (ac === 'cresce' ? e >= 1.3 : e <= 0.7)));
+        const alvo = forte || cands.find((x) => escs(x).length) || cands.slice().sort((a, b) => a.dim - b.dim)[0];
+        o.escalaObjV2 = { g: alvo ? alvo.g : null, fator: ac === 'cresce' ? 1.8 : 0.4, ja: !!forte };
+      }
+      if (idx === 0 && !globo) {
+        const foco = o.rostoV2 || (o.dentroV2 && veic ? veic.g : null) || (maos[0] && maos[0].g) || (objs[0] && objs[0].g);
+        if (foco) { const b = caixa(foco), c = b.getCenter(new T.Vector3()), sz = b.getSize(new T.Vector3());
+          o.closeV2 = { c, d: o.rostoV2 ? 2.2 : U.clamp(Math.max(sz.x, sz.y, sz.z) * 2.6, 1.5, 7) }; }
+      }
     }
 
     // v3 (13/11, T503 'melhore brutalmente'): o CENARIO vem da historia. Areia movedica virava 'praia' (gente em pe
@@ -833,13 +944,18 @@
       [-0.35, 0.35].forEach((x) => { const h = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 4.2, 6), inox); h.position.set(3.6 + x, 2.1, -3.25); g.add(h); });
       for (let k = 0; k < 5; k++) { const d = new T.Mesh(caixaGeo(0.7, 0.06, 0.18), inox); d.position.set(3.6, 0.5 + k * 0.6, -3.25); g.add(d); }
       const agua = new T.Mesh(caixaGeo(11.2, 4, 18.4), new T.MeshLambertMaterial({ color: '#3C9BD6', transparent: true, opacity: 0.32, side: T.DoubleSide, depthWrite: false }));
-      agua.position.set(0, 1.0, 5.4); agua.userData.nivel0 = 3.0; g.add(agua);
+      agua.position.set(0, 1.0, 5.4); agua.userData.nivel0 = 2.75; g.add(agua);
       /* v2 (19/12): a superficie vista de baixo (lamina clara acima da cabeca) e bolhas subindo dao a leitura de 'submerso' */
-      const sup = new T.Mesh(new T.PlaneGeometry(11.2, 18.4), new T.MeshBasicMaterial({ color: '#CFF3FF', transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false }));
-      sup.rotation.x = -Math.PI / 2; sup.position.y = 1.99; agua.add(sup);
-      const bolhas = [], mB = new T.MeshBasicMaterial({ color: '#F2FBFF', transparent: true, opacity: 0.75, depthWrite: false });
-      for (let k = 0; k < 18; k++) { const b = new T.Mesh(new T.IcosahedronGeometry(0.05 + r() * 0.07, 0), mB); b.userData = { x: (r() - 0.5) * 3.2, z: (r() - 0.5) * 2.6, f: r(), v: 0.25 + r() * 0.2 }; g.add(b); bolhas.push(b); }
-      g.userData = { alt: () => 0, bocas: [], interior: true, agua, bolhas };
+      /* reteste 1 D4: a lamina era lisa, clara e sumia na nevoa (sala azul nevando). Agora ondula, nao pega nevoa e fica no
+         terco de cima (nivel 2,75, camera baixa olhando para cima); bolhas esfericas translucidas sobem na frente do boneco;
+         manchas de luz (causticas) andam no piso. */
+      const sup = new T.Mesh(new T.PlaneGeometry(11.2, 18.4, 28, 40), new T.MeshBasicMaterial({ color: '#E6FAFF', transparent: true, opacity: 0.82, side: T.DoubleSide, depthWrite: false, fog: false }));
+      sup.rotation.x = -Math.PI / 2; sup.position.y = 1.99; sup.userData.base = sup.geometry.attributes.position.array.slice(); agua.add(sup); agua.userData.sup = sup;
+      const bolhas = [], mB = new T.MeshBasicMaterial({ color: '#EAF9FF', transparent: true, opacity: 0.5, depthWrite: false });
+      for (let k = 0; k < 30; k++) { const b = new T.Mesh(new T.SphereGeometry(1, 10, 8), mB); b.scale.setScalar(0.05 + r() * 0.09); b.userData = { x: (r() - 0.5) * 4.8, z: 0.4 + r() * 4.4, f: r(), v: 0.35 + r() * 0.3, s: b.scale.x }; g.add(b); bolhas.push(b); }
+      const causticas = [], mC = new T.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.16, depthWrite: false, blending: T.AdditiveBlending });
+      for (let k = 0; k < 16; k++) { const c = new T.Mesh(new T.CircleGeometry(0.45 + r() * 0.35, 7), mC); c.rotation.x = -Math.PI / 2; c.userData = { x: (r() - 0.5) * 9, z: -2 + r() * 9, f: r() * 6.28 }; c.position.set(c.userData.x, 0.03, c.userData.z); g.add(c); causticas.push(c); }
+      g.userData = { alt: () => 0, bocas: [], interior: true, agua, bolhas, causticas };
       return g;
     }
     function enfeitar(cen, r, sobre, o) {
@@ -988,7 +1104,7 @@
         const fogo = /(fuego|fogo|fire|llama|chama|explo|incend)/i.test(String(cn.texto || '') + ' ' + String(spec.titulo || ''));
         const tr = interior ? (cen === 'piscina' ? piscina(r) : cozinha(r, fogo)) : terreno(cen === 'oceano' ? 'praia' : cen, r); sc.add(tr); o.terreno = tr; o.interior = interior;
         if (interior) { sc.background = new T.Color(cen === 'piscina' ? '#5BB8E0' : '#F2D7A6'); o.bocas = tr.userData.bocas; }
-        if (tr.userData && tr.userData.agua) { o.agua = tr.userData.agua; o.piscina = true; o.bolhas = tr.userData.bolhas || []; sc.background = new T.Color('#2F8FCB'); sc.fog = new T.Fog(new T.Color('#2F8FCB'), 4, 22); }   /* MINI-V piscina */
+        if (tr.userData && tr.userData.agua) { o.agua = tr.userData.agua; o.piscina = true; o.bolhas = tr.userData.bolhas || []; o.causticas = tr.userData.causticas || []; sc.background = new T.Color('#2F8FCB'); sc.fog = new T.Fog(new T.Color('#2F8FCB'), 4, 22); }   /* MINI-V piscina */
         else if (!interior) sc.fog = new T.Fog(new T.Color(CEU[hora][1]), 30, 70);   /* v2: 'else if' (v1 punha nevoa na cozinha sem a chave) */
         // v3: o sol era um borrao que estourava o quadro; menor e mais suave
         const solS = brilho(hora === 'noite' ? 'rgba(220,230,255,1)' : 'rgba(255,240,190,1)', hora === 'noite' ? 2.2 : 2.6); solS.material.opacity = 0.6; if (!interior) sc.add(solS); o.solS = interior ? null : solS;
@@ -1118,6 +1234,7 @@
             if (u.x0 > bx.min.x - 0.3 && u.x0 < bx.max.x + 0.3 && u.z0 > bx.min.z - 0.3 && u.z0 < bx.max.z + 0.3) u.x0 = u.x0 >= (bx.min.x + bx.max.x) / 2 ? bx.max.x + 0.45 : bx.min.x - 0.45; });
         });
       }
+      if (MINI_V2) ajustarCriadosV2(o, cn, idx, globo);
       const alvoC = o.criados.find((g) => !g.userData.ehPessoa);
       if (alvoC) { alvoC.updateMatrixWorld(true); o.alvo = new T.Box3().setFromObject(alvoC).getCenter(new T.Vector3()); }
       else if (o.vulcao) o.alvo = o.vulcao.position.clone().add(new T.Vector3(0, 3, 0));
@@ -1326,7 +1443,7 @@
          meio -- a camera anda a cena inteira (zoom_in por padrao) e a consequencia aparece em acao. */
       const viva2 = !!spec.cena2_viva && iCena === 1 && !o.globo;
       if (viva2 && ['zoom_in', 'orbita', 'sobrevoo', 'zoom_out', 'lateral'].indexOf(cam0) < 0) cam0 = 'orbita';
-      if (viva2 && acao === 'cresce') cam0 = 'zoom_out';   /* quem cresce nao pode ter a camera chegando perto (cabeca saia do quadro) */
+      if (viva2 && acao === 'cresce' && !o.escalaObjV2) cam0 = 'zoom_out';   /* quem cresce nao pode ter a camera chegando perto (cabeca saia do quadro) */
       if (!viva2 && !o.globo && !o.interior && D > 3.2 && local > D * 0.52) cam0 = cam0 === 'perto' ? 'orbita' : 'perto';
       if (!viva2 && !o.globo && o.interior && D > 3.2 && local > D * 0.52) cam0 = cam0 === 'perto' ? 'lateral' : 'perto';
       if (MINI_FIX && !o.globo && cam0 === 'perto' && (acao === 'corre' || acao === 'multidao' || acao === 'sem_ar')) cam0 = 'orbita';   /* D4: gente correndo em plano fechado saia cortada nas bordas */
@@ -1340,13 +1457,13 @@
       if (cam0 === 'cima') { dist *= 0.5; alt = 12.5; alvoY = 0.6; ang = 0.2 + k * 0.5; }                      // de cima: mostra o espaco todo
       if (cam0 === 'lateral') { ang = 1.15 - k * 0.45; dist *= 0.78; alt *= 0.6; }                             // travelling lateral
       if (cam0 === 'perto') { dist *= o.globo ? 0.7 : 0.55; alt *= o.globo ? 1 : 0.42; alvoY = o.globo ? 0 : 1.7; ang = 0.25 * Math.sin(t * 0.3); }
-      if (!o.globo && (acao === 'cresce') ) alvoY += U.saida(k) * 2.5;
+      if (!o.globo && (acao === 'cresce') && !o.escalaObjV2) alvoY += U.saida(k) * 2.5;
       if (!o.globo && (acao === 'noite_eterna' || acao === 'aurora' || acao === 'lua_perto' || acao === 'impacto' || acao === 'chuva_meteoros' || acao === 'sol_cresce')) { alt *= 0.55; alvoY = 4 + 2 * U.suave(k); }
       if (o.interior) { dist = Math.min(dist, 9.5); alt = Math.min(alt, 4.2); ang = U.clamp(ang, -0.45, 0.6); alvoY = 1.4; }   // cozinha: dentro do comodo
       if (o.esqInset && o.esqAtr > 0) { const wI = U.suave(U.clamp((local - o.esqAtr) / 0.3, 0, 1));   /* cena 2 viva: o plano do quadrinho so' quando o infografico entra */
         ang = U.lerp(ang, 0.25 + 0.08 * Math.sin(t * 0.3), wI); dist = U.lerp(dist, 8.5, wI); alt = U.lerp(alt, 2.6, wI); alvoY = U.lerp(alvoY, 1.3, wI); }
       else if (o.esqInset) { ang = 0.25 + 0.08 * Math.sin(t * 0.3); dist = 8.5; alt = 2.6; alvoY = 1.3; }   /* v11: infografico -- plano de corpo inteiro do boneco para o quadrinho do canto */
-      if (o.piscina) { alt = Math.min(alt, 1.9); alvoY = Math.min(alvoY, 1.2); }   /* MINI-V: a camera fica debaixo d'agua (depois do else-if do esqInset: v1 quebrava a cadeia e mudava a cena 2 viva sem a chave) */
+      if (o.piscina) { alt = Math.min(alt, 1.25); alvoY = 1.75; }   /* MINI-V: a camera fica debaixo d'agua (depois do else-if do esqInset: v1 quebrava a cadeia e mudava a cena 2 viva sem a chave) */
       // empurrao de entrada: a cena chega 10% mais perto e assenta (substitui o flash)
       dist *= 1 - 0.1 * (1 - U.saida(U.clamp(local / 0.5, 0, 1)));
       /* MINI_FIX (D7, revisao interna 17/12): na orbita da 2a metade da cena a camera passava por tras de um figurante parado
@@ -1368,6 +1485,10 @@
       // ele escorregava para o lado. Agora a camera sempre mira o protagonista.
       const foco = !o.globo ? (o.gente && o.gente[0] ? o.gente[0].userData.z0 : 1.6) : 0;
       cam.position.set(Math.sin(ang) * dist, alt, Math.cos(ang) * dist + foco); cam.lookAt(0, alvoY, foco);
+      if (o.closeV2 && !o.esqInset && local < Math.min(D * 0.55, 2.6)) {   /* reteste 1 D2 (so' com spec.mini_tela_v2): o gancho abre em close do objeto do titulo */
+        const cv = o.closeV2, dd = cv.d * (1.06 - 0.12 * U.suave(local / Math.min(D * 0.55, 2.6))), a2 = 0.35 + 0.12 * Math.sin(t * 0.4);
+        cam.position.set(cv.c.x + Math.sin(a2) * dd, cv.c.y + dd * 0.3, cv.c.z + Math.cos(a2) * dd); if (o.piscina) cam.position.y = Math.min(cam.position.y, 2.3); cam.lookAt(cv.c);
+      }
       const sacode = acao === 'tremor' ? 0.35 : acao === 'erupcao' ? 0.18 * U.suave(k) : acao === 'explode' || acao === 'impacto' ? (k > 0.55 && k < 0.8 ? 0.6 * (1 - (k - 0.55) / 0.25) : 0) : acao === 'para_de_girar' && k > 0.3 && k < 0.65 ? 0.25 : 0;
       if (sacode) { const rr = U.rng(Math.floor(t * 30)); cam.position.x += (rr() - 0.5) * sacode; cam.position.y += (rr() - 0.5) * sacode * 0.7; }
       // ---- sol / ceu
@@ -1422,7 +1543,10 @@
         if (acao === 'seca') nivel = U.lerp(1.3, -2.2, U.suave(U.clamp((k - 0.08) * 1.25, 0, 1)));
         if (acao === 'derrete') nivel = U.lerp(-0.6, 1.1, U.suave(k));
         o.agua.position.y = nivel - 2; o.agua.userData.nivel = nivel;
-        if (o.bolhas) o.bolhas.forEach((b) => { const u = b.userData, q = (t * u.v + u.f) % 1; b.visible = nivel > 0.3; b.position.set(u.x + Math.sin(t * 2.3 + u.f * 9) * 0.08, 0.2 + q * Math.max(nivel - 0.3, 0.1), u.z); });   /* MINI-V piscina */
+        if (o.bolhas) o.bolhas.forEach((b) => { const u = b.userData, q = (t * u.v + u.f) % 1; b.visible = nivel > 0.3; b.position.set(u.x + Math.sin(t * 2.3 + u.f * 9) * 0.1, 0.2 + q * Math.max(nivel - 0.35, 0.1), u.z); b.scale.setScalar(u.s * (0.8 + 0.5 * q)); });   /* MINI-V piscina: bolhas sobem e crescem */
+        if (o.causticas) o.causticas.forEach((c) => { const u = c.userData; c.position.x = u.x + Math.sin(t * 0.5 + u.f) * 0.6; c.position.z = u.z + Math.cos(t * 0.4 + u.f) * 0.5; c.scale.setScalar(1 + 0.3 * Math.sin(t * 1.7 + u.f)); });
+        const supV2 = o.piscina && o.agua.userData.sup;
+        if (supV2) { const a = supV2.geometry.attributes.position, b0 = supV2.userData.base; for (let q = 0; q < a.count; q++) a.setZ(q, Math.sin(b0[q * 3] * 1.3 + t * 1.6) * 0.07 + Math.sin(b0[q * 3 + 1] * 0.9 - t * 1.1) * 0.06); a.needsUpdate = true; }
         o.agua.material.color.set(acao === 'congela' ? new T.Color('#3C9BD6').lerp(new T.Color('#E6F6FF'), U.suave(k)) : '#3C9BD6');
         o.peixes.forEach((f, j) => {
           const a = t * 0.6 + j * 1.3, d = 3 + j * 0.8;
@@ -1469,18 +1593,19 @@
           p.rotation.y = Math.atan2(-Math.sin(a) * d, Math.cos(a) * d * 0.7);
           y = o.terreno ? o.terreno.userData.alt(x, z) : 0;
         }
-        if (acao === 'cresce' && j === 0) p.scale.setScalar(U.lerp(1, 3.2, U.saida(k)));
-        if (acao === 'encolhe' && j === 0) p.scale.setScalar(U.lerp(1, 0.22, U.saida(k)));
+        if (acao === 'cresce' && j === 0 && !o.escalaObjV2) p.scale.setScalar(U.lerp(1, 3.2, U.saida(k)));
+        if (acao === 'encolhe' && j === 0 && !o.escalaObjV2) p.scale.setScalar(U.lerp(1, 0.22, U.saida(k)));
         if (acao === 'gravidade_zero') { y += U.saida(k) * (2.2 + j * 0.5); p.rotation.x = 0.3 * Math.sin(t * 0.7 + j) * U.saida(k); p.rotation.z = 0.22 * Math.sin(t * 0.5 + j * 2) * U.saida(k); }   /* v11: balanca no ar (girava sem parar) */
         if (acao === 'para_de_girar' && k > 0.3) { x += (k - 0.3) * 3.2; p.rotation.z = -0.6 * U.saida((k - 0.3) / 0.7); }
         if (acao === 'vento') { x += Math.sin(t * 3 + j) * 0.05 + 0.25; p.rotation.z = -0.25; }
         if (acao === 'inunda' && o.agua && !o.piscina) y = Math.max(y, o.agua.userData.nivel - 1.4);
+        if (o.piscina) y += 0.1 + 0.07 * Math.sin(t * 1.3 + j);   /* reteste 1 D4: o corpo flutua de leve debaixo d'agua */
         if (o.poca && j === 0) y -= 0.35 + 0.5 * U.suave(k);   // v3: quem esta na areia movedica afunda
         if (acao === 'impacto' && k > 0.6) { p.rotation.x = -U.saida((k - 0.6) / 0.2) * 1.3; }
         p.position.set(x, y, z);
       });
       if (o.gelos) o.gelos.forEach((g, j) => { const q = U.clamp((k - 0.55 - j * 0.02) / 0.2, 0, 1); g.visible = q > 0; g.scale.set(1, q, 1); g.position.y = 1.45 * q; });
-      if (o.regua) { o.regua.visible = true; o.regua.position.x = 1.6 + (acao === 'cresce' ? U.saida(k) * 1.6 : 0); }
+      if (o.regua) { o.regua.visible = !o.escalaObjV2; o.regua.position.x = 1.6 + (acao === 'cresce' ? U.saida(k) * 1.6 : 0); }
       if (o.luaGrande) { const q = U.suave(k); noCeu(o.luaGrande, 0.35, 0.55 - q * 0.1, 52 - q * 12); o.luaGrande.scale.setScalar(1 + q * 0.9); }
       if (o.auroras) o.auroras.forEach((pl, j) => { noCeu(pl, 0, 0.55 + j * 0.08, 26 + j * 3); pl.lookAt(cam.position.x, pl.position.y, cam.position.z); pl.material.opacity = 0.32 * U.suave(k * 2); const a = pl.geometry.attributes.position, b = pl.userData.base; for (let q = 0; q < a.count; q++) a.setZ(q, b[q * 3 + 2] + Math.sin(b[q * 3] * 0.35 + t * (0.8 + j * 0.3)) * 1.6); a.needsUpdate = true; });
       // ---- particulas (posicao = funcao de t)
