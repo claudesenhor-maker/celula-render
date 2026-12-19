@@ -816,14 +816,19 @@
       const fundo = new T.Mesh(caixaGeo(12, 6, 0.3), az); fundo.position.set(0, 3, -3.6); g.add(fundo);
       const lado = new T.Mesh(caixaGeo(0.3, 6, 18), az2); lado.position.set(-5.6, 3, 5.2); g.add(lado);
       const lado2 = new T.Mesh(caixaGeo(0.3, 6, 18), az2); lado2.position.set(5.6, 3, 5.2); g.add(lado2);
-      const borda = new T.Mesh(caixaGeo(12, 0.2, 0.6), M('#F4F1EA')); borda.position.set(0, 3.0, -3.3); g.add(borda);
+      const borda = new T.Mesh(caixaGeo(12, 0.2, 0.6), M('#F4F1EA')); borda.position.set(0, 3.7, -3.3); g.add(borda);
       [-2.6, 2.6].forEach((x) => { const b = new T.Mesh(caixaGeo(1.6, 0.12, 0.12), M('#1F4E79')); b.position.set(x, 2.2, -3.42); g.add(b); });
       const inox = M('#C9CED3');
-      [-0.35, 0.35].forEach((x) => { const h = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 3.4, 6), inox); h.position.set(3.6 + x, 1.7, -3.25); g.add(h); });
+      [-0.35, 0.35].forEach((x) => { const h = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 4.2, 6), inox); h.position.set(3.6 + x, 2.1, -3.25); g.add(h); });
       for (let k = 0; k < 5; k++) { const d = new T.Mesh(caixaGeo(0.7, 0.06, 0.18), inox); d.position.set(3.6, 0.5 + k * 0.6, -3.25); g.add(d); }
       const agua = new T.Mesh(caixaGeo(11.2, 4, 18.4), new T.MeshLambertMaterial({ color: '#3C9BD6', transparent: true, opacity: 0.32, side: T.DoubleSide, depthWrite: false }));
-      agua.position.set(0, 0.4, 5.4); agua.userData.nivel0 = 2.4; g.add(agua);
-      g.userData = { alt: () => 0, bocas: [], interior: true, agua };
+      agua.position.set(0, 1.0, 5.4); agua.userData.nivel0 = 3.0; g.add(agua);
+      /* v2 (19/12): a superficie vista de baixo (lamina clara acima da cabeca) e bolhas subindo dao a leitura de 'submerso' */
+      const sup = new T.Mesh(new T.PlaneGeometry(11.2, 18.4), new T.MeshBasicMaterial({ color: '#CFF3FF', transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false }));
+      sup.rotation.x = -Math.PI / 2; sup.position.y = 1.99; agua.add(sup);
+      const bolhas = [], mB = new T.MeshBasicMaterial({ color: '#F2FBFF', transparent: true, opacity: 0.75, depthWrite: false });
+      for (let k = 0; k < 18; k++) { const b = new T.Mesh(new T.IcosahedronGeometry(0.05 + r() * 0.07, 0), mB); b.userData = { x: (r() - 0.5) * 3.2, z: (r() - 0.5) * 2.6, f: r(), v: 0.25 + r() * 0.2 }; g.add(b); bolhas.push(b); }
+      g.userData = { alt: () => 0, bocas: [], interior: true, agua, bolhas };
       return g;
     }
     function enfeitar(cen, r, sobre, o) {
@@ -972,8 +977,8 @@
         const fogo = /(fuego|fogo|fire|llama|chama|explo|incend)/i.test(String(cn.texto || '') + ' ' + String(spec.titulo || ''));
         const tr = interior ? (cen === 'piscina' ? piscina(r) : cozinha(r, fogo)) : terreno(cen === 'oceano' ? 'praia' : cen, r); sc.add(tr); o.terreno = tr; o.interior = interior;
         if (interior) { sc.background = new T.Color(cen === 'piscina' ? '#5BB8E0' : '#F2D7A6'); o.bocas = tr.userData.bocas; }
-        if (tr.userData && tr.userData.agua) { o.agua = tr.userData.agua; o.piscina = true; sc.fog = new T.Fog(new T.Color('#5BB8E0'), 5, 24); }   /* MINI-V piscina */
-        else sc.fog = new T.Fog(new T.Color(CEU[hora][1]), 30, 70);
+        if (tr.userData && tr.userData.agua) { o.agua = tr.userData.agua; o.piscina = true; o.bolhas = tr.userData.bolhas || []; sc.background = new T.Color('#2F8FCB'); sc.fog = new T.Fog(new T.Color('#2F8FCB'), 4, 22); }   /* MINI-V piscina */
+        else if (!interior) sc.fog = new T.Fog(new T.Color(CEU[hora][1]), 30, 70);   /* v2: 'else if' (v1 punha nevoa na cozinha sem a chave) */
         // v3: o sol era um borrao que estourava o quadro; menor e mais suave
         const solS = brilho(hora === 'noite' ? 'rgba(220,230,255,1)' : 'rgba(255,240,190,1)', hora === 'noite' ? 2.2 : 2.6); solS.material.opacity = 0.6; if (!interior) sc.add(solS); o.solS = interior ? null : solS;
         if (cen === 'areia_movedica') { const pc = poca(); pc.position.set(0, 0, 1.6); sc.add(pc); o.poca = pc; }
@@ -1329,8 +1334,8 @@
       if (o.interior) { dist = Math.min(dist, 9.5); alt = Math.min(alt, 4.2); ang = U.clamp(ang, -0.45, 0.6); alvoY = 1.4; }   // cozinha: dentro do comodo
       if (o.esqInset && o.esqAtr > 0) { const wI = U.suave(U.clamp((local - o.esqAtr) / 0.3, 0, 1));   /* cena 2 viva: o plano do quadrinho so' quando o infografico entra */
         ang = U.lerp(ang, 0.25 + 0.08 * Math.sin(t * 0.3), wI); dist = U.lerp(dist, 8.5, wI); alt = U.lerp(alt, 2.6, wI); alvoY = U.lerp(alvoY, 1.3, wI); }
-      if (o.piscina) { alt = Math.min(alt, 1.9); alvoY = Math.min(alvoY, 1.2); }   /* MINI-V: a camera fica debaixo d'agua */
       else if (o.esqInset) { ang = 0.25 + 0.08 * Math.sin(t * 0.3); dist = 8.5; alt = 2.6; alvoY = 1.3; }   /* v11: infografico -- plano de corpo inteiro do boneco para o quadrinho do canto */
+      if (o.piscina) { alt = Math.min(alt, 1.9); alvoY = Math.min(alvoY, 1.2); }   /* MINI-V: a camera fica debaixo d'agua (depois do else-if do esqInset: v1 quebrava a cadeia e mudava a cena 2 viva sem a chave) */
       // empurrao de entrada: a cena chega 10% mais perto e assenta (substitui o flash)
       dist *= 1 - 0.1 * (1 - U.saida(U.clamp(local / 0.5, 0, 1)));
       /* MINI_FIX (D7, revisao interna 17/12): na orbita da 2a metade da cena a camera passava por tras de um figurante parado
@@ -1406,6 +1411,7 @@
         if (acao === 'seca') nivel = U.lerp(1.3, -2.2, U.suave(U.clamp((k - 0.08) * 1.25, 0, 1)));
         if (acao === 'derrete') nivel = U.lerp(-0.6, 1.1, U.suave(k));
         o.agua.position.y = nivel - 2; o.agua.userData.nivel = nivel;
+        if (o.bolhas) o.bolhas.forEach((b) => { const u = b.userData, q = (t * u.v + u.f) % 1; b.visible = nivel > 0.3; b.position.set(u.x + Math.sin(t * 2.3 + u.f * 9) * 0.08, 0.2 + q * Math.max(nivel - 0.3, 0.1), u.z); });   /* MINI-V piscina */
         o.agua.material.color.set(acao === 'congela' ? new T.Color('#3C9BD6').lerp(new T.Color('#E6F6FF'), U.suave(k)) : '#3C9BD6');
         o.peixes.forEach((f, j) => {
           const a = t * 0.6 + j * 1.3, d = 3 + j * 0.8;

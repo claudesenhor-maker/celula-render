@@ -61,3 +61,12 @@ test('cenario: cocina so na pergunta/esquema vira cozinha; olla; cidade fica cid
   const sp4 = { titulo: 'x', cenas: [{ texto: 'Subes al volcán.', cenario: 'vulcao' }], metadados: { premissa: 'piscina' } };
   assert.equal(R.cenarioDaCenaV2(sp4.cenas[0], sp4), 'vulcao');
 });
+test('sem a chave: a cadeia if/else do esqInset e da nevoa fica como no main (N3 v1 reprovou por isso)', () => {
+  const lin = fonte.split('\n');
+  const iLerp = lin.findIndex((l) => l.includes('if (o.esqInset && o.esqAtr > 0) {'));
+  assert.ok(iLerp > 0);
+  assert.match(lin[iLerp + 2], /^\s*else if \(o\.esqInset\)/, 'o else-if do esqInset tem que seguir o if da cena 2 viva');
+  const iInt = lin.findIndex((l) => l.includes("if (interior) { sc.background"));
+  const nev = lin.slice(iInt, iInt + 4).find((l) => l.includes('CEU[hora][1]), 30, 70)'));
+  assert.ok(nev && /else if \(!interior\)/.test(nev), 'a nevoa do terreno so' + ' sem interior');
+});
