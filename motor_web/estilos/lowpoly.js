@@ -143,10 +143,18 @@
     const md = spec.metadados || {};
     return [spec.titulo, spec.pergunta, spec.premissa, md.premissa, md.pergunta].concat(spec.cenas.map((c) => c.texto), spec.cenas.map(textoEsquemaV2)).filter(Boolean).join(' | ');
   }
+  /* v3 (19/12): comparacao nao e' lugar. 'como un horno bajito' (carro ao sol) levava o video inteiro para a cozinha. */
+  const SIMILE_V2 = /\b(?:como|cual|parece|parecido a|igual que|tipo)\s+(?:un|una|unos|unas)\s+[^\s.,;:!?]+/gi;
+  function semSimileV2(txt) { return String(txt || '').replace(SIMILE_V2, ' '); }
+  /* v3 (19/12): contador que parte de 0 mentia no quadro ('0 \u00b0C' num carro que esquenta, '0 HORA'): temperatura e
+     inteiro pequeno (<= 10) aparecem ja' no valor; o resto conta como antes. */
+  function contaV2(alvo, unidade, q) { return (/(\u00b0|\u00ba|grados?\b|degrees?\b)/i.test(String(unidade || '')) || (Number.isInteger(alvo) && Math.abs(alvo) <= 10)) ? alvo : alvo * q; }
+  /* v3 (19/12): objeto criado longe do boneco saia do quadro em camera perto/zoom_in (carro em x=1,8 nunca apareceu). */
+  function xCriadoV2(x, camera) { return (camera === 'perto' || camera === 'zoom_in') ? Math.max(-1, Math.min(1, x)) : x; }
   function cenarioDaCenaV2(cn, spec) {
-    const proprio = pistaCenV2(String(cn.texto || ''));
+    const proprio = pistaCenV2(semSimileV2(cn.texto));
     if (proprio) return proprio;
-    const vid = pistaCenV2(textoVideoV2(spec));
+    const vid = pistaCenV2(semSimileV2(textoVideoV2(spec)));
     if (vid && (!cn.cenario || GENERICOS_V2[cn.cenario])) return vid;
     return cn.cenario || 'cidade';
   }
@@ -722,6 +730,7 @@
           }
           const pos = Array.isArray(d.pos) && d.pos.length === 3 ? vet(d.pos, -30, 30, [0, 0, 0]) : (() => { const [x, z] = vet(d.pos, -30, 30, [0, 0, 0]); return [x, null, z]; })();
           if (pos[1] === null) pos[1] = o.terreno ? o.terreno.userData.alt(pos[0], pos[2]) : 0;
+          if (MINI_V2 && d.modelo !== 'pessoa' && !(Array.isArray(d.pos) && d.pos.length === 3)) { pos[0] = xCriadoV2(pos[0], cn.camera); pos[1] = o.terreno ? o.terreno.userData.alt(pos[0], pos[2]) : 0; }
           if (d.modelo === 'pessoa') g.userData.ehPessoa = true;
           /* 17/12 (intervencao MINI, so' com spec.audio_p4 ou spec.cena2_viva): 'nuvem' criada perto do chao e' vapor/fumaca da
              historia -- era uma massa branca solida (parecia pedra/neve) que tapava o protagonista. Vira vapor translucido e cresce
@@ -735,6 +744,8 @@
           g.position.set(pos[0], pos[1], pos[2]);
           const esc = num(d.escala, 0.05, 30, 1); g.scale.setScalar(esc);
           g.rotation.y = (num(d.giro, -360, 360, 0) * Math.PI) / 180;
+          /* v3 MINI-V: partes com centro em y=0 ficavam meio enterradas (lentes dos goggles no piso); sobe ate' o chao */
+          if (MINI_V2 && !d.modelo && !(Array.isArray(d.pos) && d.pos.length === 3)) { g.updateMatrixWorld(true); const bx = new T.Box3().setFromObject(g); if (Number.isFinite(bx.min.y) && bx.min.y < pos[1]) g.position.y += pos[1] - bx.min.y; }
           g.userData.criado = { base: g.position.clone(), esc, giro: g.rotation.clone(), anim: Array.isArray(d.anim) ? d.anim.slice(0, 6) : [] };
           o.sc.add(g); o.criados.push(g);
         } catch (e) { console.log('[lowpoly] cena ' + idx + ': objeto criado ' + j + ' ignorado (' + e.message + ')'); }
@@ -1906,13 +1917,14 @@
             else { fonte(70); c.textAlign = 'right'; c.fillStyle = '#FFD23F'; c.fillText(fmtV(v), x0 + L, y - 62); } } });
       } else if (e.tipo === 'medidor') {
         const q = U.saida(U.clamp(tj(0) / 1.0, 0, 1)), vmax = Number(e.max) || 100, v = U.clamp((Number(e.valor) || 0) / vmax, 0, 1) * q, cx = W / 2, cy = 900, R = 300;
-        fonte(72); c.fillStyle = '#FFF'; c.fillText(String(e.texto || '').toUpperCase().slice(0, 26), cx, 480, W - 100);
+        if (MINI_V2) { fonte(72); c.fillStyle = '#FFF'; const lt = U.linhas(c, String(e.texto || '').toUpperCase(), W - 120).slice(0, 2); lt.forEach((l, k) => c.fillText(l, cx, lt.length > 1 ? 430 + k * 80 : 480, W - 100)); }   /* v3: titulo inteiro em 2 linhas (cortava 'CARRO CERR') */
+        else { fonte(72); c.fillStyle = '#FFF'; c.fillText(String(e.texto || '').toUpperCase().slice(0, 26), cx, 480, W - 100); }
         c.lineWidth = 80; c.lineCap = 'round'; c.beginPath(); c.arc(cx, cy, R, Math.PI, 2 * Math.PI); c.strokeStyle = 'rgba(255,255,255,0.12)'; c.stroke();
         const gr = c.createLinearGradient(cx - R, 0, cx + R, 0); gr.addColorStop(0, '#3DDC84'); gr.addColorStop(0.5, '#FFD23F'); gr.addColorStop(1, '#FF5A3C');
         c.beginPath(); c.arc(cx, cy, R, Math.PI, Math.PI + Math.PI * Math.max(0.001, v)); c.strokeStyle = gr; c.stroke();
         const a = Math.PI + Math.PI * v; c.lineWidth = 16; c.strokeStyle = '#FFF'; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * (R - 30), cy + Math.sin(a) * (R - 30)); c.stroke();
         c.beginPath(); c.arc(cx, cy, 30, 0, Math.PI * 2); c.fillStyle = '#FFF'; c.fill();
-        fonte(120); c.fillStyle = '#FFD23F'; c.fillText(Math.round((Number(e.valor) || 0) * q) + (e.unidade ? ' ' + e.unidade : '%'), cx, cy + 130);
+        fonte(120); c.fillStyle = '#FFD23F'; c.fillText(Math.round(MINI_V2 ? contaV2(Number(e.valor) || 0, e.unidade, q) : (Number(e.valor) || 0) * q) + (e.unidade ? ' ' + e.unidade : '%'), cx, cy + 130);
       } else if (itens.length) {   // passos: linhas grandes com icone, texto e seta para baixo
         const n = itens.length, passo = Math.min(300, 880 / n); let y0 = 640 - (n - 1) * passo / 2 + 150;
         /* MINI (so' com cena 2 viva, revisao interna 17/12): com a 3a linha o 1o item subia por baixo do quadrinho do canto
@@ -1936,7 +1948,7 @@
       const txt = cn.hudV2; if (!txt) return;
       const local = t - cn.ini, ent = U.mola(local - 0.25, 10); if (local < 0.25) return;
       let mostra = txt; const m = txt.match(/^(-?)([\d,.]*\d)(.*)$/);
-      if (m) { const alvo = parseFloat(m[2].replace(/,/g, '')); const dec = (m[2].split('.')[1] || '').length; const q = U.saida(U.clamp((local - 0.25) / 0.7, 0, 1)); let v = (alvo * q).toFixed(dec); if (m[2].indexOf(',') >= 0) v = Number(v).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }); mostra = m[1] + v + m[3]; }
+      if (m) { const alvo = parseFloat(m[2].replace(/,/g, '')); const dec = (m[2].split('.')[1] || '').length; const q = U.saida(U.clamp((local - 0.25) / 0.7, 0, 1)); let v = (MINI_V2 ? contaV2(alvo, m[3], q) : alvo * q).toFixed(dec); if (m[2].indexOf(',') >= 0) v = Number(v).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }); mostra = m[1] + v + m[3]; }
       const y = cn.ini < 3.2 ? 520 : 330; // na cena 1 o cartaz do titulo ocupa o alto
       c.save(); c.translate(W / 2, y); c.scale(ent, ent); c.rotate(-0.03);
       c.font = '150px "Lilita One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';

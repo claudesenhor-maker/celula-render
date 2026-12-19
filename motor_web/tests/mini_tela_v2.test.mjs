@@ -7,7 +7,7 @@ import fs from 'node:fs';
 const fonte = fs.readFileSync(process.env.LOWPOLY_FONTE || new URL('../estilos/lowpoly.js', import.meta.url), 'utf8');
 const bloco = fonte.slice(fonte.indexOf('  const PISTAS_BASE = {'), fonte.indexOf('  /* <<< MINI_V2 */'));
 assert.ok(bloco.length > 1000, 'bloco MINI_V2 ausente');
-const R = new Function('console', bloco + '\nreturn { acaoCoerente, acaoCoerenteV2, cenarioDaCenaV2, PISTAS_MINI };')({ log() {} });
+const R = new Function('console', bloco + '\nreturn { acaoCoerente, acaoCoerenteV2, cenarioDaCenaV2, PISTAS_MINI, contaV2, xCriadoV2 };')({ log() {} });
 const CASOS = {"435ab8a0": {"titulo": "¿Qué pasa al tragar chía seca?", "metadados": {"premissa": "¿Qué pasa al tragar chía seca?"}, "cenas": [{"texto": "Tragaste chía seca y ahora se está hinchando.", "acao": "cresce", "cenario": "cidade", "criar": [{"modelo": "objeto"}]}, {"texto": "Su fibra absorbe agua y forma un gel. Sí, ahí mismo.", "acao": "mostra", "cenario": "cidade", "esquema": {"tipo": "passos", "itens": [{"icone": "gota", "texto": "La fibra absorbe agua"}, {"icone": "graos", "texto": "Se forma un gel"}]}}, {"texto": "Si tienes dificultad para tragar, puede bloquearte el esófago. Hasta tu saliva queda atrapada.", "acao": "mostra", "cenario": "cidade", "criar": [{"modelo": "objeto"}]}]}, "82044410": {"titulo": "El agua oxigenada cae en tu raspón", "metadados": {"premissa": "¿Qué le hace el agua oxigenada a tu raspón de la rodilla?"}, "cenas": [{"texto": "Te echas agua oxigenada en el raspón de la rodilla.", "acao": "inunda", "cenario": "cidade", "criar": [{"modelo": "objeto"}]}, {"texto": "Tu rodilla se llena de espuma blanca, porque la catalasa de tu sangre rompe el peróxido.", "acao": "inunda", "cenario": "cidade", "esquema": {"tipo": "passos", "itens": [{"icone": "gota", "texto": "Agua oxigenada al 3%"}, {"icone": "pessoa", "texto": "Catalasa de tu sangre"}, {"icone": "onda", "texto": "Oxígeno en burbujas"}]}}, {"texto": "En el primer segundo sientes ardor y ves burbujas de oxígeno que levantan tierra del raspón.", "acao": "esquenta", "cenario": "cidade", "criar": [{"modelo": "objeto"}]}, {"texto": "Al minuto la espuma se apaga, el peróxido ya se gastó y deja de desinfectar ahí.", "acao": "seca", "cenario": "cidade"}, {"texto": "A veces el borde se te pone blanco: es oxígeno atrapado en capilares muy pequeños de la piel.", "acao": "mostra", "cenario": "cidade"}, {"texto": "Una hora después sigue sensible, porque el peróxido también daña células nuevas. Y sí, cicatriza más lento.", "acao": "esquenta", "cenario": "cidade", "criar": [{"modelo": "objeto"}]}]}, "789dd73d": {"titulo": "¿Qué suelta tu jabón al encogerse?", "metadados": {"premissa": "¿Qué suelta tu jabón al encogerse?"}, "cenas": [{"texto": "Tu jabón se encoge mientras te lavas la cara.", "acao": "encolhe", "cenario": "cidade", "criar": [{"modelo": "objeto"}]}, {"texto": "Uy. Al disolverse, libera detergentes que pueden irritar la superficie del ojo.", "acao": "mostra", "cenario": "cidade", "esquema": {"tipo": "passos", "itens": [{"icone": "gota", "texto": "El jabón se disuelve"}, {"icone": "onda", "texto": "Libera detergentes"}, {"icone": "alerta", "texto": "Pueden irritar el ojo"}]}, "criar": [{"modelo": "objeto"}]}, {"texto": "Si la espuma te entra, puedes sentir ardor aunque el agua esté fría.", "acao": "mostra", "cenario": "cidade", "criar": [{"modelo": "objeto"}]}]}, "1017372e": {"titulo": "Bajas al fondo de la alberca", "metadados": {"premissa": "¿Qué le pasa a tu tímpano en el fondo de la alberca?"}, "cenas": [{"texto": "En el fondo de la alberca te duelen los oídos.", "acao": "inunda", "cenario": "oceano"}, {"texto": "El tímpano se te hunde, porque dos metros de agua ya empujan como un abrazo fuerte.", "acao": "inunda", "cenario": "oceano", "esquema": {"tipo": "passos", "itens": [{"icone": "seta_baixo", "texto": "Bajas 2 metros"}, {"icone": "gota", "texto": "El agua encima pesa"}, {"icone": "alerta", "texto": "Empuja tu tímpano"}]}}, {"texto": "Con el oído tapado, el tímpano puede rasgarse y entra agua fría: te mareas ahí mismo. Sí, asusta un poco.", "acao": "inunda", "cenario": "oceano"}]}};
 const v1 = (id) => CASOS[id].cenas.map((c, i) => R.acaoCoerente(c, i, R.PISTAS_MINI));
 const v2 = (id) => CASOS[id].cenas.map((c, i) => R.acaoCoerenteV2(c, i));
@@ -69,4 +69,22 @@ test('sem a chave: a cadeia if/else do esqInset e da nevoa fica como no main (N3
   const iInt = lin.findIndex((l) => l.includes("if (interior) { sc.background"));
   const nev = lin.slice(iInt, iInt + 4).find((l) => l.includes('CEU[hora][1]), 30, 70)'));
   assert.ok(nev && /else if \(!interior\)/.test(nev), 'a nevoa do terreno so' + ' sem interior');
+});
+
+test('v3: comparacao nao e lugar ("como un horno" no carro fica cidade); contador sem 0 falso; objeto perto entra no quadro', () => {
+  const sp = { titulo: 'Tu botella se calienta dentro del carro', cenas: [
+    { texto: 'Tu botella de agua lleva diez minutos en el carro.', cenario: 'cidade' },
+    { texto: 'Tras una hora, el aire adentro puede pasar de 50 \u00b0C, como un horno bajito. Da cosa.', cenario: 'cidade' }] };
+  assert.deepEqual(sp.cenas.map((c) => R.cenarioDaCenaV2(c, sp)), ['cidade', 'cidade']);
+  assert.equal(R.cenarioDaCenaV2({ texto: 'Abres el horno y sale vapor.', cenario: 'cidade' }, { cenas: [] }), 'cozinha');
+  assert.equal(R.contaV2(50, '\u00b0C', 0), 50);
+  assert.equal(R.contaV2(1, ' HORA', 0), 1);
+  assert.equal(R.contaV2(60, 'min', 0.5), 30);
+  assert.equal(R.xCriadoV2(1.8, 'perto'), 1);
+  assert.equal(R.xCriadoV2(1.8, 'zoom_out'), 1.8);
+});
+test('v3: as correcoes de quadro so valem com a chave', () => {
+  assert.ok(/if \(MINI_V2 && d\.modelo !== 'pessoa'/.test(fonte));
+  assert.ok(/MINI_V2 \? contaV2\(alvo, m\[3\], q\) : alvo \* q/.test(fonte));
+  assert.ok(/else \{ fonte\(72\); c\.fillStyle = '#FFF'; c\.fillText\(String\(e\.texto \|\| ''\)\.toUpperCase\(\)\.slice\(0, 26\)/.test(fonte));
 });
