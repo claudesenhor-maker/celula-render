@@ -165,14 +165,23 @@
      o OBJETO que muda, nao o boneco: encolhe/cresce so' escala a pessoa quando o sujeito e' a pessoa ('te encoges', 'creces',
      'se te hincha'); com sujeito objeto escala o objeto criado da cena e, sem objeto criado, vira 'mostra' (a Regua pede
      correcao). */
-  const PESSOA_SUJ_V2 = /\b(?:te|me|nos)\s+(?:\w+\s+)?(?:encog|encoj|achic|hinch|agrand|infl|crec|shrink|grow)\w*|\b(?:encog|encoj|achic|hinch|agrand|infl)\w*(?:te|me)\b|\bcrec(?:es|er[a\u00e1]s|er\u00edas|erias|iste|emos)\b|\b(?:you|t\u00fa)\s+(?:\w+\s+)?(?:shrink|grow|encog|crec)\w*|\btu cuerpo\b|\btus? (?:brazos?|piernas?|manos?|pies|dedos?|cabeza|cara|barriga|est[o\u00f3]mago|lengua|labios?|ojos?|panza|pancita)\b/i;
-  function sujeitoPessoaV2(txt) { return PESSOA_SUJ_V2.test(String(txt || '')); }
+  const PESSOA_SUJ_V2 = /\b(?:te|me|nos)\s+(?:\w+\s+)?(?:encog|encoj|achic|hinch|agrand|infl|crec|shrink|grow)\w*|\b(?:encog|encoj|achic|hinch|agrand|infl)\w*(?:te|me)\b|\bcrec(?:es|er[a\u00e1]s|er\u00edas|erias|iste|emos)\b|\b(?:you|t\u00fa)\s+(?:\w+\s+)?(?:shrink|grow|encog|crec)\w*/i;
+  /* reteste 2 D1: parte do corpo so' e' sujeito sem preposicao antes ('se encoge en tu mano' = a bolsa encolhe NA mao) */
+  const PARTE_V2 = '(?:tu cuerpo|tus? (?:brazos?|piernas?|manos?|pies|dedos?|cabeza|cara|barriga|est[o\\u00f3]mago|lengua|labios?|ojos?|panza|pancita))';
+  const PARTE_SUJ_V2 = new RegExp('(?<!\\b(?:en|de|del|con|a|al|sobre|entre|por|para|sin|desde|hacia|contra|bajo|hasta|junto a|in|on|with|into|onto)\\s)\\b' + PARTE_V2 + '\\b', 'i');
+  const PARTE_SE_V2 = new RegExp('\\b' + PARTE_V2 + '\\s+se\\s+(?:est[a\\u00e1]\\s+)?(?:encog|encoj|achic|hinch|agrand|infl|crec)', 'i');
+  /* 'se encoge' / 'se hincha' / 'se infla' sem 'te': o sujeito e' a coisa */
+  const SE_OBJ_V2 = /\bse\s+(?!te\b|me\b|nos\b)(?:est[a\u00e1]\s+)?(?:encog|encoj|achic|hinch|agrand|infl|estir|expand|crec|reduc|arrug)\w*/i;
+  function sujeitoPessoaV2(txt) { const t = String(txt || ''); return PESSOA_SUJ_V2.test(t) || PARTE_SUJ_V2.test(t); }
   function temObjetoV2(cn) { return (Array.isArray(cn && cn.criar) ? cn.criar : []).some((d) => d && typeof d === 'object' && d.modelo !== 'pessoa'); }
   /* 'pessoa' | 'objeto' (escala o objeto criado) | null (encolhe/cresce sem objeto: nao escala ninguem) */
   function alvoEscalaV2(cn, acao) {
     if (acao !== 'encolhe' && acao !== 'cresce') return null;
-    if (sujeitoPessoaV2(cn && cn.texto)) return 'pessoa';
-    return temObjetoV2(cn) ? 'objeto' : null;
+    const t = String((cn && cn.texto) || ''), obj = temObjetoV2(cn);
+    if (PESSOA_SUJ_V2.test(t) || PARTE_SE_V2.test(t)) return 'pessoa';
+    if (obj && SE_OBJ_V2.test(t)) return 'objeto';   /* reteste 2 D1: com objeto criado, 'se encoge en tu mano' escala o objeto */
+    if (PARTE_SUJ_V2.test(t)) return 'pessoa';
+    return obj ? 'objeto' : null;
   }
   /* D3: classe de escala do objeto criado (o LLM nao da nome: modelo pronto ou a frase). */
   const VEICULO_V2 = /\b(carros?|coches?|autos?|autom[o\u00f3]vil\w*|cami[o\u00f3]n\w*|camionetas?|autob[u\u00fa]s\w*|micro(?:b[u\u00fa]s)?|taxis?|t[a\u00e1]xis?|cars?|trucks?|bus(?:es)?|vans?)\b/i;
@@ -194,6 +203,16 @@
   }
   const DENTRO_VEICULO_V2 = /\b(?:dentro|adentro)\s+(?:de\s+)?(?:del|de la|de un|de una|el|la|tu|su)?\s*(?:carros?|coches?|autos?|cami[o\u00f3]n|camioneta|autob[u\u00fa]s|taxi)\b|\ben (?:el|tu|su|un) (?:carro|coche|auto|cami[o\u00f3]n|autob[u\u00fa]s|taxi)\b|\binside (?:the|a|your) (?:car|truck|bus)\b/i;
   function dentroVeiculoV2(txt) { return DENTRO_VEICULO_V2.test(String(txt || '')); }
+  /* reteste 2 D3: 'en el asiento' / 'del asiento' tambem e' dentro do carro (v5b: garrafa no chao, sem banco) */
+  const ASIENTO_V2 = /\b(?:en|sobre|del|desde|de)\s+(?:el |tu |su |un )?asientos?\b|\basientos? (?:del|de tu|de un) (?:carro|coche|auto)\b|\b(?:en|sobre) (?:el |tu )?(?:tablero|volante)\b/i;
+  function pedeVeiculoV2(txt) { return dentroVeiculoV2(txt) || ASIENTO_V2.test(String(txt || '')); }
+  /* reteste 2 N2: objeto de mao perto do boneco com a base acima do quadril (0,4 da altura) ficava colado no rosto/peito */
+  function maoAltaV2(minY, chao, alturaP) { return minY - (chao || 0) > 0.4 * alturaP; }
+  /* reteste 2 N1: distancia da camera que poe o objeto (meia largura hx, meia altura hy) INTEIRO no quadro vertical */
+  function distCloseV2(hx, hy, fovDeg, aspect) {
+    const tv = Math.tan((fovDeg * Math.PI) / 360), th = tv * (aspect > 0 ? aspect : 0.5625);
+    return Math.max(hy / tv, hx / th) * 1.22 + hx;
+  }
   /* D2: objeto de rosto (goggles, gafas...) no gancho vai NO rosto do boneco */
   const VESTIVEL_V2 = /\b(goggles|gogles|gafas|lentes|anteojos|careta|m[a\u00e1]scaras?|visor|antifaz|cubrebocas|tapabocas|glasses|mask)\b/i;
   function vestivelV2(txt) { return VESTIVEL_V2.test(String(txt || '')); }
@@ -808,16 +827,18 @@
         if (frente) ry = deFrente(px, pz);
         if (g === o.rostoV2) { px += o.prot.position.x - o.prot.userData.x0; py += o.prot.position.y - (o.prot.userData.y0 || 0); pz += o.prot.position.z - o.prot.userData.z0; }   /* reteste 1 D2: os goggles acompanham o rosto */
         if (g.userData.ehPessoa) atuar(g, o, cn, t, k, local, g === o.prot, (MODO[o.acao] || ['parado'])[g === o.prot ? 0 : 1], px, py, pz, ry);   /* v3: a pessoa criada pela IA tambem se mexe; v11: atua pela frase */
+        const fz = !!(o.closeAtivoV2 && o.closeV2 && o.closeV2.g === g);   /* reteste 2 N1: no close do gancho o objeto fica parado e visivel desde 0,00 */
         u.anim.forEach((a) => {
           const de = num(a.de, 0, 1, 0), ate = Math.max(de + 0.01, num(a.ate, 0, 1, 1)), q = U.suave((k - de) / (ate - de));
-          if (a.mover) { const m = vet(a.mover, -40, 40, [0, 0, 0]); px += m[0] * q; py += m[1] * q; pz += m[2] * q; }
+          if (a.mover && !fz) { const m = vet(a.mover, -40, 40, [0, 0, 0]); px += m[0] * q; py += m[1] * q; pz += m[2] * q; }
           if (a.girar) { const g2 = vet(a.girar, -20, 20, [0, 0, 0]); rx += g2[0] * q * Math.PI * 2; ry += g2[1] * q * Math.PI * 2; rz += g2[2] * q * Math.PI * 2; }
           if (a.escalar != null) s *= U.lerp(1, g.userData.vapor ? Math.min(1.3, num(a.escalar, 0, 30, 1)) : num(a.escalar, 0, 30, 1), q);
-          if (a.surgir) { s *= U.mola(Math.max(0, k - de) * 3, 10); if (k < de) vis = false; }
-          if (a.sumir && k > ate) vis = false;
+          if (a.surgir && !fz) { s *= U.mola(Math.max(0, k - de) * 3, 10); if (k < de) vis = false; }
+          if (a.sumir && k > ate && !fz) vis = false;
           if (a.pulsar && k >= de && k <= ate) s *= 1 + 0.08 * Math.sin(t * 9);
         });
-        if (o.escalaObjV2 && o.escalaObjV2.g === g && !o.escalaObjV2.ja) s *= U.lerp(1, o.escalaObjV2.fator, U.saida(k));   /* reteste 1 D1: quem encolhe/cresce e' o objeto */
+        if (o.escalaObjV2 && o.escalaObjV2.g === g && !o.escalaObjV2.ja) s *= U.lerp(1, o.escalaObjV2.fator, U.saida(k));
+        if (u.tetoV2 != null && py > u.tetoV2) py = u.tetoV2;   /* reteste 2 N2: o 'mover' nao leva o objeto de mao ate' o rosto */   /* reteste 1 D1: quem encolhe/cresce e' o objeto */
         g.position.set(px, py, pz); g.rotation.set(rx, ry, rz); g.scale.setScalar(Math.max(0.0001, s)); g.visible = vis;
       });
     }
@@ -843,16 +864,29 @@
         const classe = classeCriadoV2(d, txt), f = fatorEscalaV2(classe, dimMax, alturaP);
         const u = g.userData.criado;
         if (f !== 1) { u.esc *= f; g.scale.setScalar(u.esc); const b2 = caixa(g); if (b2.min.y < u.base.y) { g.position.y += u.base.y - b2.min.y; u.base.y = g.position.y; } }
+        if (classe === 'mao') {   /* reteste 2 N2: o pivo vai para a base do objeto (cresce/encolhe a partir do chao, nao sobe ate' a cabeca) */
+          const b3 = caixa(g), pw = new T.Vector3((b3.min.x + b3.max.x) / 2, b3.min.y, (b3.min.z + b3.max.z) / 2), pl = g.worldToLocal(pw.clone());
+          g.children.forEach((ch) => ch.position.sub(pl)); g.position.copy(pw); u.base.copy(pw);
+        }
         objs.push({ g, d, classe, dim: dimMax * f });
       });
       const px = o.prot ? o.prot.position.x : 0, pz = o.prot ? o.prot.position.z : 1.6;
-      const veic = objs.find((x) => x.classe === 'veiculo'), maos = objs.filter((x) => x.classe === 'mao');
+      let veic = objs.find((x) => x.classe === 'veiculo');
+      const maos = objs.filter((x) => x.classe === 'mao');
+      if (!veic && maos.length && pedeVeiculoV2(txtDentro)) {   /* reteste 2 D3: 'en el asiento' sem carro criado -> o carro entra, com o objeto dentro */
+        const gc = carro('#E2574C'), zc = pz - 2.6;
+        gc.position.set(px, o.terreno ? o.terreno.userData.alt(px, zc) : 0, zc);
+        const bc = caixa(gc), szc = bc.getSize(new T.Vector3()), dmc = Math.max(szc.x, szc.y, szc.z), fc = fatorEscalaV2('veiculo', dmc, alturaP);
+        gc.scale.setScalar(fc); gc.userData.criado = { base: gc.position.clone(), esc: fc, giro: gc.rotation.clone(), anim: [] };
+        o.sc.add(gc); o.criados.push(gc); veic = { g: gc, d: { modelo: 'carro' }, classe: 'veiculo', dim: dmc * fc }; objs.push(veic);
+        console.log('[lowpoly] cena ' + idx + ': objeto no asiento/carro sem carro criado -> carro');
+      }
       if (veic) {
         const bv = caixa(veic.g);
         if (bv.min.x < px + 0.6 && bv.max.x > px - 0.6 && bv.min.z < pz + 0.6 && bv.max.z > pz - 0.6) {
           const dz = bv.max.z - (pz - 0.7); veic.g.position.z -= dz; veic.g.userData.criado.base.z -= dz;
         }
-        if (maos.length && dentroVeiculoV2(txtDentro)) {
+        if (maos.length && pedeVeiculoV2(txtDentro)) {
           const b2 = caixa(veic.g), c = b2.getCenter(new T.Vector3());
           maos.forEach((m, j) => { const u = m.g.userData.criado, bm = caixa(m.g);
             m.g.position.set(c.x + (j - (maos.length - 1) / 2) * 0.5, b2.min.y + (b2.max.y - b2.min.y) * 0.35 + (m.g.position.y - bm.min.y), c.z); u.base.copy(m.g.position); });
@@ -867,6 +901,18 @@
         m.g.position.x += px - c.x; m.g.position.y += (o.prot.userData.y0 || 0) + 2.08 * s - c.y; m.g.position.z += pz + 0.36 * s - b2.min.z;
         u.base.copy(m.g.position); u.anim = []; o.rostoV2 = m.g;
       }
+      if (!o.dentroV2 && o.prot) maos.forEach((m) => {   /* reteste 2 N2: objeto de mao vai na mao ou no chao, nunca colado no rosto/peito */
+        if (m.g === o.rostoV2) return;
+        const u = m.g.userData.criado, bm = caixa(m.g), cm = bm.getCenter(new T.Vector3()), hx = (bm.max.x - bm.min.x) / 2;
+        if (Math.abs(cm.x - px) > 1.2 || Math.abs(cm.z - pz) > 1.2) return;
+        const chao = o.terreno ? o.terreno.userData.alt(cm.x, cm.z) : 0, off = bm.min.y - m.g.position.y;
+        if (maoAltaV2(bm.min.y, chao, alturaP)) {
+          m.g.position.y += chao - bm.min.y;
+          if (Math.abs(cm.x - px) < 0.45 + hx && Math.abs(cm.z - pz) < 0.6) m.g.position.x += (px + 0.55 + hx) - cm.x;
+          u.base.copy(m.g.position);
+        }
+        u.tetoV2 = Math.max(u.base.y, chao + 0.4 * alturaP - off);
+      });
       const ac = cn.acaoV2;
       if (alvoEscalaV2(cn, ac) === 'objeto' && objs.length) {
         const cands = objs.filter((x) => x.g !== o.rostoV2 && x.classe !== 'veiculo');
@@ -877,8 +923,18 @@
       }
       if (idx === 0 && !globo) {
         const foco = o.rostoV2 || (o.dentroV2 && veic ? veic.g : null) || (maos[0] && maos[0].g) || (objs[0] && objs[0].g);
-        if (foco) { const b = caixa(foco), c = b.getCenter(new T.Vector3()), sz = b.getSize(new T.Vector3());
-          o.closeV2 = { c, d: o.rostoV2 ? 2.2 : U.clamp(Math.max(sz.x, sz.y, sz.z) * 2.6, 1.5, 7) }; }
+        if (foco && o.rostoV2 && o.prot) {   /* reteste 2 N1: objeto de rosto -> o boneco INTEIRO com os goggles no rosto */
+          const sp = o.prot.scale.x || 1;
+          o.closeV2 = { g: foco, rosto: true, c: new T.Vector3(px, (o.prot.userData.y0 || 0) + alturaP * 0.5, pz), base: o.prot.userData.y0 || 0, hx: 0.22 * alturaP * sp, hy: 0.52 * alturaP };
+        } else if (foco) {   /* reteste 2 N1: objeto inteiro (ja' no tamanho maximo se ele cresce); o boneco sai do quadro no close */
+          const b = caixa(foco), c = b.getCenter(new T.Vector3()), sz = b.getSize(new T.Vector3());
+          const fm = o.escalaObjV2 && o.escalaObjV2.g === foco && !o.escalaObjV2.ja ? Math.max(1, o.escalaObjV2.fator) : 1;
+          o.closeV2 = { g: foco, rosto: false, c, base: b.min.y, hx: Math.max(0.12, 0.5 * Math.hypot(sz.x, sz.z) * fm), hy: Math.max(0.12, 0.5 * sz.y * fm) };
+          if (o.dentroV2 && veic && maos[0] && foco === veic.g) {   /* reteste 2 D3: no carro, o close mira o objeto e o carro em volta (o objeto legivel, nao um carro distante) */
+            const bm = caixa(maos[0].g), cm = bm.getCenter(new T.Vector3()), sm = bm.getSize(new T.Vector3());
+            o.closeV2 = { g: maos[0].g, rosto: false, c: cm, base: bm.min.y, hx: Math.min(0.5 * Math.hypot(sz.x, sz.z), Math.max(0.6, 2 * Math.hypot(sm.x, sm.z))), hy: Math.max(1.1 * sm.y, 0.35 * sz.y) };
+          }
+        }
       }
     }
 
@@ -949,8 +1005,14 @@
       /* reteste 1 D4: a lamina era lisa, clara e sumia na nevoa (sala azul nevando). Agora ondula, nao pega nevoa e fica no
          terco de cima (nivel 2,75, camera baixa olhando para cima); bolhas esfericas translucidas sobem na frente do boneco;
          manchas de luz (causticas) andam no piso. */
-      const sup = new T.Mesh(new T.PlaneGeometry(11.2, 18.4, 28, 40), new T.MeshBasicMaterial({ color: '#E6FAFF', transparent: true, opacity: 0.82, side: T.DoubleSide, depthWrite: false, fog: false }));
+      /* reteste 2 D4: a lamina clara sumia contra a parede clara. Agora e' opaca, com faixas de onda (crista branca, cavado azul)
+         em cores por vertice, e uma faixa de azulejo escuro marca a linha d'agua nas paredes. */
+      const geoSup = new T.PlaneGeometry(11.2, 18.4, 28, 40); geoSup.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(geoSup.attributes.position.count * 3).fill(1), 3));
+      const sup = new T.Mesh(geoSup, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false }));
       sup.rotation.x = -Math.PI / 2; sup.position.y = 1.99; sup.userData.base = sup.geometry.attributes.position.array.slice(); agua.add(sup); agua.userData.sup = sup;
+      const mLinha = M('#1F4E79');
+      const linhaF = new T.Mesh(caixaGeo(11.2, 0.18, 0.06), mLinha); linhaF.position.set(0, 2.5, -3.42); g.add(linhaF);
+      [-5.42, 5.42].forEach((x) => { const lL = new T.Mesh(caixaGeo(0.06, 0.18, 18), mLinha); lL.position.set(x, 2.5, 5.2); g.add(lL); });
       const bolhas = [], mB = new T.MeshBasicMaterial({ color: '#EAF9FF', transparent: true, opacity: 0.5, depthWrite: false });
       for (let k = 0; k < 30; k++) { const b = new T.Mesh(new T.SphereGeometry(1, 10, 8), mB); b.scale.setScalar(0.05 + r() * 0.09); b.userData = { x: (r() - 0.5) * 4.8, z: 0.4 + r() * 4.4, f: r(), v: 0.35 + r() * 0.3, s: b.scale.x }; g.add(b); bolhas.push(b); }
       const causticas = [], mC = new T.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.16, depthWrite: false, blending: T.AdditiveBlending });
@@ -1485,9 +1547,21 @@
       // ele escorregava para o lado. Agora a camera sempre mira o protagonista.
       const foco = !o.globo ? (o.gente && o.gente[0] ? o.gente[0].userData.z0 : 1.6) : 0;
       cam.position.set(Math.sin(ang) * dist, alt, Math.cos(ang) * dist + foco); cam.lookAt(0, alvoY, foco);
-      if (o.closeV2 && !o.esqInset && local < Math.min(D * 0.55, 2.6)) {   /* reteste 1 D2 (so' com spec.mini_tela_v2): o gancho abre em close do objeto do titulo */
-        const cv = o.closeV2, dd = cv.d * (1.06 - 0.12 * U.suave(local / Math.min(D * 0.55, 2.6))), a2 = 0.35 + 0.12 * Math.sin(t * 0.4);
-        cam.position.set(cv.c.x + Math.sin(a2) * dd, cv.c.y + dd * 0.3, cv.c.z + Math.cos(a2) * dd); if (o.piscina) cam.position.y = Math.min(cam.position.y, 2.3); cam.lookAt(cv.c);
+      if (o.closeV2) {   /* reteste 1 D2 + reteste 2 N1 (so' com spec.mini_tela_v2): o gancho abre em close do objeto do titulo, inteiro no quadro */
+        const Tc = Math.min(D * 0.55, 2.6), cv = o.closeV2, ativo = !o.esqInset && local < Tc;
+        if (!cv.rosto) o.gente.concat(o.criados.filter((g) => g.userData.ehPessoa)).forEach((p) => { p.visible = !ativo; });   /* sem boneco cortado na cintura nem mao gigante */
+        o.closeAtivoV2 = null;
+        if (ativo) {
+          const fe = !cv.rosto && o.escalaObjV2 && o.escalaObjV2.g === cv.g && !o.escalaObjV2.ja ? U.lerp(1, o.escalaObjV2.fator, U.saida(k)) : 1;
+          const cy = cv.base + (cv.c.y - cv.base) * fe, dd = distCloseV2(cv.hx, cv.hy, cam.fov, cam.aspect) * (1.04 - 0.08 * U.suave(local / Tc));
+          const a2 = 0.35 + 0.12 * Math.sin(t * 0.4), el = o.piscina ? 0.02 : 0.2;
+          let ly = cy;
+          if (o.piscina) { const H = dd * Math.tan((cam.fov * Math.PI) / 360); ly = cy + Math.max(0, Math.min(H - cv.hy * 1.08, H * 0.5)); }   /* lamina d'agua no terco de cima */
+          cam.position.set(cv.c.x + Math.sin(a2) * dd * Math.cos(el), cy + dd * Math.sin(el), cv.c.z + Math.cos(a2) * dd * Math.cos(el));
+          if (o.piscina) cam.position.y = Math.min(cam.position.y, 2.3);
+          cam.lookAt(cv.c.x, ly, cv.c.z);
+          o.closeAtivoV2 = { c: new T.Vector3(cv.c.x, cy, cv.c.z), hx: cv.hx, hy: cv.hy };
+        }
       }
       const sacode = acao === 'tremor' ? 0.35 : acao === 'erupcao' ? 0.18 * U.suave(k) : acao === 'explode' || acao === 'impacto' ? (k > 0.55 && k < 0.8 ? 0.6 * (1 - (k - 0.55) / 0.25) : 0) : acao === 'para_de_girar' && k > 0.3 && k < 0.65 ? 0.25 : 0;
       if (sacode) { const rr = U.rng(Math.floor(t * 30)); cam.position.x += (rr() - 0.5) * sacode; cam.position.y += (rr() - 0.5) * sacode * 0.7; }
@@ -1544,9 +1618,13 @@
         if (acao === 'derrete') nivel = U.lerp(-0.6, 1.1, U.suave(k));
         o.agua.position.y = nivel - 2; o.agua.userData.nivel = nivel;
         if (o.bolhas) o.bolhas.forEach((b) => { const u = b.userData, q = (t * u.v + u.f) % 1; b.visible = nivel > 0.3; b.position.set(u.x + Math.sin(t * 2.3 + u.f * 9) * 0.1, 0.2 + q * Math.max(nivel - 0.35, 0.1), u.z); b.scale.setScalar(u.s * (0.8 + 0.5 * q)); });   /* MINI-V piscina: bolhas sobem e crescem */
+        if (o.bolhas && o.piscina && o.closeAtivoV2) { const ca = o.closeAtivoV2, w = Math.max(ca.hx, 0.25);   /* reteste 2 D4: pista de agua no close do gancho */
+          o.bolhas.slice(0, 14).forEach((b, j) => { const u = b.userData, q = (t * u.v * 1.4 + u.f) % 1, lado = j % 2 ? 1 : -1;
+            b.visible = true; b.position.set(ca.c.x + lado * w * (1.15 + 0.6 * u.f) + Math.sin(t * 2.3 + u.f * 9) * 0.04, Math.min(nivel - 0.12, ca.c.y - ca.hy + q * (2.4 * ca.hy + 1.2)), ca.c.z + 0.3 * w); b.scale.setScalar(Math.max(0.035, 0.11 * w) * (0.7 + 0.6 * u.f)); }); }
         if (o.causticas) o.causticas.forEach((c) => { const u = c.userData; c.position.x = u.x + Math.sin(t * 0.5 + u.f) * 0.6; c.position.z = u.z + Math.cos(t * 0.4 + u.f) * 0.5; c.scale.setScalar(1 + 0.3 * Math.sin(t * 1.7 + u.f)); });
         const supV2 = o.piscina && o.agua.userData.sup;
-        if (supV2) { const a = supV2.geometry.attributes.position, b0 = supV2.userData.base; for (let q = 0; q < a.count; q++) a.setZ(q, Math.sin(b0[q * 3] * 1.3 + t * 1.6) * 0.07 + Math.sin(b0[q * 3 + 1] * 0.9 - t * 1.1) * 0.06); a.needsUpdate = true; }
+        if (supV2) { const a = supV2.geometry.attributes.position, b0 = supV2.userData.base; for (let q = 0; q < a.count; q++) a.setZ(q, Math.sin(b0[q * 3] * 1.3 + t * 1.6) * 0.07 + Math.sin(b0[q * 3 + 1] * 0.9 - t * 1.1) * 0.06); a.needsUpdate = true;
+          const cs = supV2.geometry.attributes.color; if (cs) { for (let q = 0; q < a.count; q++) { const w = U.clamp((a.getZ(q) + 0.13) / 0.26, 0, 1); cs.setXYZ(q, 0.33 + 0.67 * w, 0.68 + 0.32 * w, 0.88 + 0.12 * w); } cs.needsUpdate = true; } }
         o.agua.material.color.set(acao === 'congela' ? new T.Color('#3C9BD6').lerp(new T.Color('#E6F6FF'), U.suave(k)) : '#3C9BD6');
         o.peixes.forEach((f, j) => {
           const a = t * 0.6 + j * 1.3, d = 3 + j * 0.8;

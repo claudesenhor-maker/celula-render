@@ -128,7 +128,7 @@ test('reteste 1 D2: objeto de rosto no gancho e close do objeto (so com a chave)
   assert.ok(R.vestivelV2('Tus goggles aprietan en el fondo'));
   assert.ok(R.vestivelV2('Las gafas se empa\u00f1an'));
   assert.ok(!R.vestivelV2('La liga se rompe'));
-  assert.ok(/if \(o\.closeV2 && !o\.esqInset && local </.test(fonte), 'camera do gancho no objeto');
+  assert.ok(/if \(o\.closeV2\) \{/.test(fonte) && /ativo = !o\.esqInset && local < Tc/.test(fonte), 'camera do gancho no objeto');
   assert.ok(/o\.closeV2 = \{/.test(fonte) && fonte.indexOf('o.closeV2 = {') > fonte.indexOf('function ajustarCriadosV2('), 'closeV2 so nasce no ajuste da chave');
 });
 test('reteste 1 D5: cota de cenario generalizada (anterior igual / 2 dos ultimos 3; cidade como antes)', () => {
