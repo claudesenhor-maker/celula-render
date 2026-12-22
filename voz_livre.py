@@ -412,13 +412,13 @@ def alinhar(wav, texto, lingua="en"):
     dur = _duracao(wav)
     if not ouvidas:
         return _reparto(pedidas, 0.0, dur)
+    ouvidas = _ouvidas_por_extenso(ouvidas, lingua)
     a = [_norm(p) for p in pedidas]
-    b = [_norm(w.word) for w in ouvidas]
+    b = [_norm(w[0]) for w in ouvidas]
     tempos = [None] * len(pedidas)
     for blk in SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks():
         for k in range(blk.size):
-            w = ouvidas[blk.b + k]
-            tempos[blk.a + k] = (float(w.start), float(w.end))
+            tempos[blk.a + k] = ouvidas[blk.b + k][1:]
     # buracos: reparto entre as ancoras vizinhas
     i = 0
     while i < len(pedidas):
@@ -428,13 +428,31 @@ def alinhar(wav, texto, lingua="en"):
         j = i
         while j < len(pedidas) and tempos[j] is None:
             j += 1
-        ini = tempos[i - 1][1] if i > 0 else (float(ouvidas[0].start) if ouvidas else 0.0)
-        fim = tempos[j][0] if j < len(pedidas) else max(ini + 0.2, min(dur, float(ouvidas[-1].end) + 0.3))
+        ini = tempos[i - 1][1] if i > 0 else (ouvidas[0][1] if ouvidas else 0.0)
+        fim = tempos[j][0] if j < len(pedidas) else max(ini + 0.2, min(dur, ouvidas[-1][2] + 0.3))
         for k, m in enumerate(_reparto(pedidas[i:j], ini, max(ini + 0.05 * (j - i), fim))):
             tempos[i + k] = (m["inicio_s"], m["fim_s"])
         i = j
     return [{"palavra": p, "inicio_s": round(t[0], 3), "fim_s": round(max(t[1], t[0] + 0.04), 3)}
             for p, t in zip(pedidas, tempos)]
+
+
+def _ouvidas_por_extenso(ouvidas, lingua):
+    """[(palavra, ini, fim)]: "84" ouvido vira "ochenta y cuatro", com o tempo repartido, para casar com o texto falado."""
+    lista = [(w.word.strip(), float(w.start), float(w.end)) for w in ouvidas if w.word.strip()]
+    try:
+        import numeros_voz as NV
+        par = NV.pares(" ".join(w[0] for w in lista), lingua)
+        if len(par) != len(lista):
+            return lista
+        out = []
+        for (_, fala), (p, a, b) in zip(par, lista):
+            partes = fala.split() or [p]
+            out += [(m["palavra"], m["inicio_s"], m["fim_s"]) for m in _reparto(partes, a, b)]
+        return out
+    except Exception as e:                                       # noqa: BLE001
+        print(f"[voz-livre] ouvidas sem extenso ({e})")
+        return lista
 
 
 def _reparto(palavras, ini, fim):
@@ -515,6 +533,25 @@ def sintetizar_livre(texto, cfg, destino, motor=None):
     return _Trabalhador.pedir({"texto": texto, "cfg": cfg, "destino": os.path.abspath(destino), "motor": motor})
 
 
+def _texto_falado(texto, cfg):
+    """22/12 (dono: numeros por extenso): (texto para a voz, pares palavra->fala ou None). O Chatterbox trocava 20 de 33
+    numeros em algarismos. Vale para o espanhol (QTG e MINI); `numeros_extenso` no perfil liga/desliga em qualquer
+    lingua. Erro no normalizador = texto como estava."""
+    lg = _lingua(cfg)
+    if not cfg.get("numeros_extenso", lg == "es"):
+        return texto, None
+    try:
+        import numeros_voz as NV
+        par = NV.pares(texto, lg)
+        if all(p == f for p, f in par):
+            return texto, None
+        falado = " ".join(f for _, f in par if f)
+        return (falado, par) if falado.strip() else (texto, None)
+    except Exception as e:                                       # noqa: BLE001
+        print(f"[voz-livre] numeros por extenso falhou ({e}); texto original")
+        return texto, None
+
+
 def _sintetizar_local(texto, cfg, destino, motor=None):
     motor = (motor or cfg.get("motor") or "chatterbox").lower()
     if motor not in MOTORES:
@@ -526,14 +563,19 @@ def _sintetizar_local(texto, cfg, destino, motor=None):
     tmp = os.environ.get("VOZ_LIVRE_TMP") or os.path.join(tempfile.gettempdir(), "voz_livre")
     os.makedirs(tmp, exist_ok=True)
     cru = destino + ".cru.wav"
+    falado, par = _texto_falado(texto, cfg)
     if motor == "kokoro":
-        _kokoro(texto, cfg, cru)
+        _kokoro(falado, cfg, cru)
     else:
-        _chatterbox(texto, cfg, cru, tmp)
+        _chatterbox(falado, cfg, cru, tmp)
     _acabamento(cru, destino)
     # o acabamento corta as pontas e as marcas do kokoro deslocariam: o
     # alinhamento e' sempre feito no arquivo FINAL
-    marcas = alinhar(destino, texto, _lingua(cfg))
+    marcas = alinhar(destino, falado, _lingua(cfg))
+    if par:                                 # as marcas voltam as palavras DO ROTEIRO (a legenda segue com algarismos)
+        import numeros_voz as NV
+        marcas = [{"palavra": p, "inicio_s": round(a, 3), "fim_s": round(max(b, a + 0.04), 3)}
+                  for p, a, b in NV.recolher(par, [(m["inicio_s"], m["fim_s"]) for m in marcas])]
     try:
         os.remove(cru)
     except OSError:

@@ -174,7 +174,8 @@ MIN_TROCA_S = {"escala": 3.8, "lowpoly": 3.0}    # respiro entre cenas narradas 
 # teste). A queda do seg 5 vinha do piso de 3,8 s (cena 2 curta + silencio) e das pausas da voz ("Pero..."). Aqui: piso de
 # troca 1,6 s, respiro 0,12 s, pausa interna da voz no maximo 0,2 s e UM fator de atempo para o video (alvo 168 palavras/min,
 # 1,00..1,18 -- nunca desacelera; r2/r3 16/12: 172 e 1,32 -- com 1,18 as amostras ficaram em 136-153 e com 1,25 em 158-159, sempre no teto). Sem a flag (e nos outros estilos) nada muda.
-RITMO_V2 = {"min_troca_s": 1.6, "respiro_s": 0.12, "pausa_max_s": 0.2, "wpm_alvo": 172, "atempo_min": 1.0, "atempo_max": 1.32}
+# 22/12 (dono: parar de acelerar para bater meta): atempo no maximo 1,05 (era 1,32). Video longo = roteiro mais curto.
+RITMO_V2 = {"min_troca_s": 1.6, "respiro_s": 0.12, "pausa_max_s": 0.2, "wpm_alvo": 172, "atempo_min": 1.0, "atempo_max": 1.05}
 # 16/12 (intervencao QTG, estudo de audio P1 "teste B"): estilos com a masterizacao ganho linear + limitador a 192 kHz,
 # conferida no MP4 depois do AAC. Os outros estilos seguem no `_masterizar` de sempre.
 MASTER_AAC_ESTILOS = ("escala", "lowpoly", "quiz")
