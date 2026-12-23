@@ -207,8 +207,8 @@
     /* geometria do mundo (metros, y para cima, chao em y=0) */
     let ultimoChao = -1;
     /* 23/12: a unidade redonda (balon, moneda) tirava TODOS os objetos do chao -- pessoa, torre e montanha viravam bolas
-       (6 de 20 no Size Dive). So' no espanhol por ora; no ingles o conserto espera o ok do dono (spec.unidade_no_chao liga). */
-    const NO_CHAO = (ES || spec.unidade_no_chao) && N > 1 && !CHAO[OBS[0].tipo] && OBS[0].tipo === 'objeto' && !!CHAO[OBS[1].tipo];
+       (6 de 20 no Size Dive). Vale para todos (dono, 23/12: video com problema nao sai; arrumar e depois postar). */
+    const NO_CHAO = N > 1 && !CHAO[OBS[0].tipo] && OBS[0].tipo === 'objeto' && !!CHAO[OBS[1].tipo];
     for (let j = 0; j < N; j++) { if ((CHAO[OBS[j].tipo] || (j === 0 && NO_CHAO)) && ultimoChao === j - 1) ultimoChao = j; }
     OBS.forEach((o, j) => {
       const [w, h] = caixa(o.tipo, o.tamanho_m);

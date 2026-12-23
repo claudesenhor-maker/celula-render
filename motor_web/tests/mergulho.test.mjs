@@ -135,5 +135,5 @@ test('mergulho em espanhol (QTG): escala longa, textos e unidade redonda no chao
  const tudo = h.texts.join(' ');
  assert.doesNotMatch(tudo, /ACROSS|INSIDE|LONG|WIDE|MILLION|LIGHT|THOUSAND/); assert.match(tudo, /TORRE LATINOAMERICANA/);
  const en = M.criar({getContext: () => h.ctx}, {...es, idioma: 'en-US'}, h.U);
- assert.deepEqual(Array.from(en.objetos, o => o.chao), [false, false, false, false, false], 'ingles inalterado');
+ assert.deepEqual(Array.from(en.objetos, o => o.chao), [true, true, true, true, false], 'ingles: mesmo conserto');
 });
