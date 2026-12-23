@@ -255,7 +255,10 @@
               if (k % 2 === 0) { viga(a, P(-sx * larg(y1), y1, sz * larg(y1)), 0.004, bronze); viga(a, P(sx * larg(y1), y1, -sz * larg(y1)), 0.004, bronze); } } }
           [0.18, 0.38, 0.62].forEach((y, j) => add('caixa', bronze, [0, y, 0], [larg(y) * 2.3, 0.012, larg(y) * 2.3], null, 'metal'));
           add('caixa', '#9A7A5A', [0, 0.92, 0], [0.04, 0.03, 0.04], null, 'metal'); add('cilindro', bronze, [0, 0.97, 0], [0.006, 0.07, 0.006], null, 'metal');
-          [[1, 0], [0, 1]].forEach(([ax, az]) => add('toro', bronze, [0, 0.1, 0], [0.2, 0.16, 0.05], [0, ax ? 0 : 90, 0], 'metal'));
+          /* 23/12: MEIO arco em cada face, entre os pes (o toro inteiro no centro parecia uma roda pendurada na torre) */
+          { const yb = 0.03, ra = larg(0.1) * 0.86, z = larg(0.09), n = 12, q = (k) => { const g = Math.PI * k / n; return [Math.cos(g) * ra, yb + Math.sin(g) * 0.125]; };
+            for (const s of [1, -1]) for (let k = 0; k < n; k++) { const [u0, v0] = q(k), [u1, v1] = q(k + 1);
+              viga(P(u0, v0, s * z), P(u1, v1, s * z), 0.009, bronze); viga(P(s * z, v0, u0), P(s * z, v1, u1), 0.009, bronze); } }
           break; }
         case 'empire': {   // recuos art deco, faixas de janela e mastro
           const pedra = '#CFC6B4';
@@ -694,7 +697,7 @@
       let f = 1;
       for (const [x3, y3] of [[it.x - it.larg * 0.5, 0], [it.x + it.larg * 0.5, 0], [it.x - it.larg * 0.5, it.alt], [it.x + it.larg * 0.5, it.alt], [it.x, it.alt]]) {
         const v = new T.Vector3(x3, y3, 0).project(cam), sx = v.x * 0.5 + 0.5, sy = -v.y * 0.5 + 0.5;
-        f = Math.min(f, sx, 1 - sx, sy - 0.2, 0.68 - sy, v.z < 1 ? 1 : -1);
+        f = Math.min(f, sx, 1 - sx, sy - 0.27, 0.68 - sy, v.z < 1 ? 1 : -1);   /* 23/12: era 0.2; a etiqueta (ate y 590) cobria o rosto do item */
       }
       return f;
     }
@@ -704,7 +707,7 @@
        da camera. Interpolado em log na troca, como a distancia -- sem pulo. */
     const kdFit = [];
     function recuoItem(j) {
-      if (!spec.ritmo_v2 || !itens[j]) return 1;
+      if (!itens[j]) return 1;   /* 23/12: vale sempre (sem ritmo_v2 a cabeca da pessoa e o topo do Cristo saiam do quadro) */
       if (kdFit[j] != null) return kdFit[j];
       const B = quadroDe(j), r = itens[j].larg / Math.max(1e-6, itens[j].alt), el = U.clamp(0.17 + U.clamp((Math.log(r) - 1.2) / 2.4, 0, 0.75), 0, 0.9);
       let melhor = 1, fm = -1e9;
@@ -720,8 +723,17 @@
       // 14/11 (dados: perde gente no comeco): GANCHO -- o video abre 0,6 s no MAIOR item, escondido atras de um "?" gigante,
       // e voa ate' o primeiro. Abre a pergunta que so' o fim responde.
       const teaser = i === 0 && itens.length > 2 && t < 1.3, ultimo = itens.length - 1;
-      const A = teaser ? quadroDe(ultimo) : quadroDe(ant), B = quadroDe(a), q = teaser ? U.suave(U.clamp((t - 0.6) / 0.7, 0, 1)) : U.suave(U.clamp(k * 2.4, 0, 1));
-      let d = lerpLog(A.d * (teaser ? 1 : recuoItem(ant)), B.d * recuoItem(a), q), cx = U.lerp(A.cx, B.cx, q), cy = lerpLog(Math.max(1e-3, A.cy), Math.max(1e-3, B.cy), q);
+      /* 23/12 (curvas de retencao): o voo do maior item ate' o 1o passava ~0,7 s so' sobre grama vazia. Agora CORTA no fim do "?"
+         e assenta de perto no 1o item: nunca ha quadro sem objeto. */
+      const corta = teaser && t >= 0.6;
+      const A = corta ? { ...quadroDe(a), d: quadroDe(a).d * 0.72 } : teaser ? quadroDe(ultimo) : quadroDe(ant), B = quadroDe(a), q = teaser ? U.saida(U.clamp((t - 0.6) / 0.7, 0, 1)) : U.suave(U.clamp(k * 2.4, 0, 1));
+      const dA = A.d * (corta ? recuoItem(a) : teaser ? 1 : recuoItem(ant)), dB = B.d * recuoItem(a);
+      let d = lerpLog(dA, dB, q);
+      /* 23/12 (curvas de retencao: maior tombo do QTG entre 5 e 7 s): cx/cy andavam em linha reta no TEMPO enquanto a distancia anda em
+         log, e no meio da passagem a camera, ainda baixa e perto, olhava so' grama. Agora o centro anda junto com a DISTANCIA
+         (afastar a partir de um ponto fixo): o item anterior encolhe a vista de todos ate' o novo aparecer. */
+      const qd = Math.abs(dA - dB) > 0.05 * Math.max(dA, dB) ? U.clamp((d - dA) / (dB - dA), 0, 1) : q;
+      let cx = U.lerp(A.cx, B.cx, qd), cy = U.lerp(A.cy, B.cy, qd);
       // 24/10: enquanto o cartaz do titulo esta' no alto (y 170 a ~430), o item cabe
       // na faixa livre entre ele e a legenda -- antes o cartaz cobria a cabeca da
       // pessoa e a etiqueta "PERSON 1.7 m". Depois a camera volta ao normal.
@@ -816,7 +828,9 @@
         c.font = (destaque ? '64px' : '42px') + ' "Lilita One", sans-serif';
         // v3: "AUTOBÚS DE 12 METROS / 12 m" repetia a medida -- se o nome ja traz numero, fica so o nome
         const l1 = it.nome.toUpperCase(), soNome = /\d/.test(it.nome), w1 = Math.min(W - 40, Math.max(c.measureText(l1).width, soNome ? 0 : c.measureText(real).width) + 40), hh = soNome ? (destaque ? 92 : 66) : destaque ? 150 : 104;
-        const bx = U.clamp(px, w1 * 0.58 + 20, W - w1 * 0.58 - 20), by = Math.max(yMin, py - (mini ? 78 : 40));
+        let bx = U.clamp(px, w1 * 0.58 + 20, W - w1 * 0.58 - 20), by = Math.max(yMin, py - (mini ? 78 : 40));
+        /* 23/12: com o cartaz do titulo no alto a etiqueta descia sobre o ROSTO da pessoa; quando isso acontece ela vai para o lado (a cota fica a direita) */
+        if (destaque && it.rig && by > py - 8) { const lx = px - tamPx * 0.17 - w1 / 2 - 24; if (lx - w1 / 2 > 24) { bx = lx; by = Math.max(yMin, py + hh * 0.75); } }
         if (mini) { c.save(); c.fillStyle = 'rgba(255,255,255,0.92)'; c.beginPath(); c.moveTo(px - 16, by - 2); c.lineTo(px + 16, by - 2); c.lineTo(px, by + 30); c.closePath(); c.fill(); c.restore(); }
         const caixa = [bx - w1 / 2, by - hh, bx + w1 / 2, by];
         if (!destaque && postas.some((r) => caixa[0] < r[2] + 12 && caixa[2] > r[0] - 12 && caixa[1] < r[3] + 12 && caixa[3] > r[1] - 12)) { c.restore(); return; }
@@ -829,7 +843,7 @@
         else { c.fillText(l1, 0, -hh / 2 + 4, w1 - 30); c.font = (destaque ? '54px' : '36px') + ' "Lilita One", sans-serif'; c.fillText(real, 0, -12, w1 - 30); }
         c.restore();
       });
-      if (teaser && t < 0.95) {
+      if (teaser && t < 0.6) {
         const sp = U.mola(t, 10), fora = U.clamp((t - 0.6) / 0.35, 0, 1);
         const iu = itens[ultimo], pc = new T.Vector3(iu.x, iu.alt * 0.5, 0).project(cam), pt = new T.Vector3(iu.x, iu.alt, 0).project(cam), pb = new T.Vector3(iu.x, 0, 0).project(cam);
         const qx = U.clamp((pc.x * 0.5 + 0.5) * W, 200, W - 200), qy = U.clamp((-pc.y * 0.5 + 0.5) * H, 500, 1250), hpx = Math.abs(pt.y - pb.y) * 0.5 * H, esc = U.clamp(hpx / 380, 0.55, 1.2);

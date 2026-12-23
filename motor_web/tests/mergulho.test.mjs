@@ -137,3 +137,10 @@ test('mergulho em espanhol (QTG): escala longa, textos e unidade redonda no chao
  const en = M.criar({getContext: () => h.ctx}, {...es, idioma: 'en-US'}, h.U);
  assert.deepEqual(Array.from(en.objetos, o => o.chao), [true, true, true, true, false], 'ingles: mesmo conserto');
 });
+
+test('mergulho: objeto conhecido usa o desenho proprio pelo nome, mesmo com tipo generico errado (23/12)', () => {
+ const {M} = carregar();
+ const o = M.objetos({unidade: {nome: 'Ant', tamanho_m: 0.0001, icone: 'formiga'}, itens: [{nome: 'A Honeybee', tamanho_m: 0.013, tipo: 'inseto'}, {nome: 'A Coffee Mug', tamanho_m: 0.1, tipo: 'objeto'},
+  {nome: 'A Brick', tamanho_m: 0.215, tipo: 'pedra'}, {nome: 'A Fire Hydrant', tamanho_m: 0.8, tipo: 'torre'}, {nome: 'A Giraffe', tamanho_m: 5.5, tipo: 'arvore'}, {nome: 'Statue Of Liberty', tamanho_m: 93, tipo: 'torre'}, {nome: 'Mount Everest', tamanho_m: 8849, tipo: 'montanha'}]});
+ assert.equal(JSON.stringify(o.map(x => x.tipo)), JSON.stringify(['inseto', 'abelha', 'xicara', 'tijolo', 'hidrante', 'girafa', 'liberdade', 'montanha']));
+});

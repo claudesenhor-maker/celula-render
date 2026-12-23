@@ -82,7 +82,20 @@
   }
 
   /* ---------- tipos ---------- */
-  const CHAO = { inseto: 1, formiga: 1, pessoa: 1, voce: 1, predio: 1, torre: 1, montanha: 1, arvore: 1, pedra: 1, animal: 1, veiculo: 1 };
+  /* 23/12: objeto conhecido tem desenho PROPRIO, pelo nome -- o roteiro so' tinha tipos genericos e o Size Dive mostrava abelha como
+     formiga, tijolo e xicara como pedra, girafa como arvore, hidrante e Estatua da Liberdade como torre. */
+  const POR_NOME = [[/honey ?bee|bumble ?bee|\bbee\b|abeja|abelha/i, 'abelha'], [/\bbrick\b|ladrillo|tijolo/i, 'tijolo'], [/giraffe|jirafa|girafa/i, 'girafa'],
+    [/hydrant|hidrante/i, 'hidrante'], [/statue of liberty|estatua de la libertad/i, 'liberdade'], [/\b(coffee|tea) ?(cup|mug)|\bmug\b|\btaza\b/i, 'xicara'],
+    [/\bwhale\b|ballena/i, 'baleia'], [/\bhand\b|\bmano\b/i, 'mao'], [/bowling ball|bola de boliche/i, 'boliche'], [/\bdoor\b|\bpuerta\b/i, 'porta'],
+    [/eiffel/i, 'eiffel'], [/grain of (salt|sugar)|salt grain|grano de (sal|azucar)/i, 'cubo']];
+  function tipoDe(nome, tipo) {
+    const n = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), a = POR_NOME.find(([re]) => re.test(n));
+    return a ? a[1] : normTipo(tipo);
+  }
+  const PROPRIOS = { abelha: [1, 0.66], tijolo: [1, 0.42], girafa: [0.52, 1], hidrante: [0.52, 1], liberdade: [0.34, 1], xicara: [1, 0.86], baleia: [1, 0.34],
+    mao: [0.62, 1], boliche: [1, 1], porta: [0.46, 1], eiffel: [0.44, 1], cubo: [0.92, 0.92] };
+  const COR_PROPRIA = { abelha: '#F6B81C', tijolo: '#B5482E', girafa: '#F0BE5A', hidrante: '#D8322C', liberdade: '#CDBE9C', xicara: '#F4F6FB', baleia: '#4E7FA8', mao: '#E9B48A', boliche: '#3B2A86', porta: '#A9683A', eiffel: '#8A6240', cubo: '#EEF4FC' };
+  const CHAO = { abelha: 1, tijolo: 1, girafa: 1, hidrante: 1, liberdade: 1, xicara: 1, baleia: 1, mao: 1, boliche: 1, porta: 1, eiffel: 1, cubo: 1, inseto: 1, formiga: 1, pessoa: 1, voce: 1, predio: 1, torre: 1, montanha: 1, arvore: 1, pedra: 1, animal: 1, veiculo: 1 };
   const ICONE_TIPO = { formiga: 'inseto', inseto: 'inseto', terra: 'terra', sol: 'estrela', voce: 'pessoa', pessoa: 'pessoa',
     lua: 'lua', pedra: 'pedra', planeta: 'planeta', estrela: 'estrela', bola: 'objeto' };
   function normTipo(t) {
@@ -96,6 +109,7 @@
   }
   /* largura e altura do desenho em funcao do tamanho real (a maior medida) */
   function caixa(tipo, s) {
+    if (PROPRIOS[tipo]) return [s * PROPRIOS[tipo][0], s * PROPRIOS[tipo][1]];
     switch (tipo) {
       case 'inseto': return [s, s * 0.55];
       case 'pessoa': return [s * 0.3, s];
@@ -129,7 +143,7 @@
     for (const it of (Array.isArray(spec.itens) ? spec.itens : [])) {
       const s = Number(it && it.tamanho_m);
       if (!(s > out[out.length - 1].tamanho_m * 1.05)) continue;
-      out.push({ nome: String(it.nome || ''), tamanho_m: s, tipo: normTipo(it.tipo), cor: it.cor });
+      out.push({ nome: String(it.nome || ''), tamanho_m: s, tipo: tipoDe(it.nome, it.tipo), cor: it.cor });
     }
     return out;
   }
@@ -573,11 +587,87 @@
       c.restore();
     }
 
+    /* 23/12: desenhos proprios. Coordenadas: x de -0,5 a 0,5 da largura, y de 0 (chao) a 1 (topo). */
+    function desenharProprio(o, X, Yb, w, h, t) {
+      const px = (x) => X + x * w, py = (y) => Yb - y * h, m = Math.min(w, h);
+      const lw = (k) => { c.lineWidth = Math.max(1, m * (k || 0.022)); };
+      const pol = (pts, cor, linha) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(px(x), py(y)) : c.moveTo(px(x), py(y)))); c.closePath(); c.fillStyle = cor; c.fill(); if (linha) { c.strokeStyle = linha; c.stroke(); } };
+      const eli = (x, y, rx, ry, cor, linha, g) => { c.beginPath(); c.ellipse(px(x), py(y), rx * w, ry * h, g || 0, 0, TAU); c.fillStyle = cor; c.fill(); if (linha) { c.strokeStyle = linha; c.stroke(); } };
+      const cx = (x0, y0, x1, y1, r, cor, linha) => { U.rr(c, px(x0), py(y1), (x1 - x0) * w, (y1 - y0) * h, r * m); c.fillStyle = cor; c.fill(); if (linha) { c.strokeStyle = linha; c.stroke(); } };
+      const lin = (pts, cor, k) => { lw(k); c.strokeStyle = cor; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(px(x), py(y)) : c.moveTo(px(x), py(y)))); c.stroke(); };
+      lw();
+      switch (o.tipo) {
+        case 'abelha': {
+          const L = '#3A2608', bate = Math.sin(t * 38) * 0.05;
+          for (const x of [-0.12, 0.02, 0.15]) lin([[x, 0.3], [x + 0.03, 0.12], [x - 0.02, 0]], L, 0.03);
+          lw(); pol([[-0.42, 0.42], [-0.5, 0.38], [-0.42, 0.34]], L);
+          eli(-0.14, 0.42, 0.3, 0.25, '#F6B81C', L);
+          c.save(); c.beginPath(); c.ellipse(px(-0.14), py(0.42), 0.3 * w, 0.25 * h, 0, 0, TAU); c.clip();
+          c.fillStyle = L; for (const x of [-0.36, -0.23, -0.1]) c.fillRect(px(x), py(0.7), 0.06 * w, 0.56 * h); c.restore();
+          eli(0.14, 0.45, 0.15, 0.22, '#D9921A', L); eli(0.34, 0.45, 0.13, 0.19, '#3A2608', L); eli(0.39, 0.5, 0.045, 0.07, '#FFF'); eli(0.4, 0.5, 0.022, 0.04, '#111');
+          lin([[0.36, 0.62], [0.4, 0.78], [0.47, 0.8]], L, 0.025); lin([[0.31, 0.63], [0.32, 0.8], [0.38, 0.86]], L, 0.025); lw();
+          eli(-0.08, 0.78 + bate, 0.2, 0.17, 'rgba(226,240,255,0.88)', '#8FA6C4', 0.5); eli(0.08, 0.8 - bate, 0.16, 0.16, 'rgba(226,240,255,0.88)', '#8FA6C4', -0.35); break; }
+        case 'tijolo': {
+          const b = '#B5482E', L = '#5E2012'; pol([[-0.5, 0], [0.34, 0], [0.34, 0.68], [-0.5, 0.68]], b, L); pol([[-0.5, 0.68], [-0.34, 1], [0.5, 1], [0.34, 0.68]], '#D0674A', L); pol([[0.34, 0], [0.5, 0.32], [0.5, 1], [0.34, 0.68]], '#8C3420', L);
+          for (const x of [-0.2, 0.0, 0.2]) eli(x, 0.84, 0.055, 0.075, '#6E2616', L);
+          c.fillStyle = 'rgba(90,30,16,0.35)'; for (const [x, y] of [[-0.4, 0.2], [-0.22, 0.5], [0.05, 0.15], [0.2, 0.45], [-0.05, 0.4]]) c.fillRect(px(x), py(y), 0.03 * w, 0.03 * h); break; }
+        case 'girafa': {
+          const b = '#F0BE5A', L = '#7A4A18', q = '#A9682A';
+          for (const [x, k] of [[-0.3, 0.88], [0.1, 0.88], [-0.22, 1], [0.18, 1]]) { cx(x - 0.04, 0, x + 0.04, 0.42, 0.03, k < 1 ? '#D9A545' : b, L); cx(x - 0.045, 0, x + 0.045, 0.025, 0.01, '#4A2E12'); }
+          lin([[-0.38, 0.5], [-0.46, 0.34]], L, 0.03); lw();
+          pol([[0.05, 0.42], [0.24, 0.42], [0.4, 0.88], [0.28, 0.9]], b, L); cx(-0.38, 0.38, 0.24, 0.56, 0.16, b, L);
+          pol([[0.24, 0.94], [0.36, 0.955], [0.5, 0.9], [0.49, 0.865], [0.3, 0.855]], b, L); pol([[0.25, 0.93], [0.14, 0.95], [0.23, 0.905]], b, L);
+          for (const x of [0.28, 0.33]) { lin([[x, 0.94], [x, 0.98]], L, 0.03); eli(x, 0.985, 0.03, 0.012, L); } lw();
+          eli(0.35, 0.92, 0.022, 0.011, '#1B1208');
+          for (const [x, y, r] of [[-0.28, 0.5, 0.06], [-0.13, 0.46, 0.07], [0.02, 0.51, 0.06], [-0.2, 0.42, 0.045], [0.12, 0.45, 0.05], [0.17, 0.56, 0.045], [0.2, 0.64, 0.04], [0.25, 0.71, 0.038], [0.27, 0.78, 0.034], [0.31, 0.84, 0.028]]) eli(x, y, r, r * 0.5, q); break; }
+        case 'hidrante': {
+          const b = '#D8322C', L = '#6E120F', e = '#A82420';
+          cx(-0.42, 0, 0.42, 0.07, 0.05, e, L); cx(-0.28, 0.07, 0.28, 0.72, 0.06, b, L); cx(-0.48, 0.44, 0.48, 0.58, 0.05, e, L); cx(-0.5, 0.41, -0.4, 0.61, 0.03, b, L); cx(0.4, 0.41, 0.5, 0.61, 0.03, b, L);
+          cx(-0.35, 0.7, 0.35, 0.77, 0.04, e, L); c.beginPath(); c.ellipse(px(0), py(0.77), 0.28 * w, 0.15 * h, 0, Math.PI, TAU); c.closePath(); c.fillStyle = b; c.fill(); c.stroke(); cx(-0.07, 0.9, 0.07, 1, 0.03, e, L);
+          eli(0, 0.45, 0.17, 0.09, '#E8E2D2', L); eli(0, 0.45, 0.07, 0.038, e, L); c.fillStyle = 'rgba(255,255,255,0.28)'; c.fillRect(px(-0.21), py(0.7), 0.05 * w, 0.2 * h); break; }
+        case 'liberdade': {
+          const v = '#7FB8A0', L = '#2F6A58', e = '#5E9A83', p = '#CDBE9C', lp = '#7A6C4C';
+          pol([[-0.5, 0], [0.5, 0], [0.42, 0.1], [-0.42, 0.1]], p, lp); pol([[-0.34, 0.1], [0.34, 0.1], [0.26, 0.46], [-0.26, 0.46]], p, lp); cx(-0.32, 0.45, 0.32, 0.49, 0.01, '#E0D3B4', lp);
+          pol([[-0.24, 0.49], [0.24, 0.49], [0.16, 0.76], [0.1, 0.8], [-0.1, 0.8], [-0.17, 0.76]], v, L);
+          for (const x of [-0.12, -0.02, 0.09]) lin([[x, 0.5], [x * 0.7, 0.72]], e, 0.03); lw();
+          pol([[0.1, 0.79], [0.19, 0.77], [0.33, 0.93], [0.26, 0.94]], v, L); cx(0.25, 0.93, 0.35, 0.955, 0.02, e, L); pol([[0.25, 0.955], [0.35, 0.955], [0.3, 1]], '#FFC53D', '#B57B12');
+          pol([[-0.22, 0.6], [-0.06, 0.63], [-0.1, 0.72], [-0.26, 0.69]], e, L); eli(0, 0.835, 0.085, 0.034, v, L);
+          for (const g of [-0.13, -0.08, -0.03, 0.03, 0.08, 0.13]) pol([[g * 0.55 - 0.012, 0.86], [g * 0.55 + 0.012, 0.86], [g * 1.35, 0.905]], v, L); cx(-0.085, 0.85, 0.085, 0.866, 0.01, e, L);
+          eli(-0.032, 0.838, 0.01, 0.004, L); eli(0.032, 0.838, 0.01, 0.004, L); break; }
+        case 'xicara': {
+          const L = '#5A6478'; lw(0.09); c.strokeStyle = '#E9EDF5'; c.beginPath(); c.ellipse(px(0.29), py(0.43), 0.17 * w, 0.24 * h, 0, -1.6, 1.6); c.stroke(); lw(0.018); c.strokeStyle = L; c.beginPath(); c.ellipse(px(0.29), py(0.43), 0.215 * w, 0.29 * h, 0, -1.5, 1.5); c.stroke(); lw();
+          pol([[-0.46, 0.8], [0.3, 0.8], [0.27, 0.12], [0.2, 0], [-0.36, 0], [-0.43, 0.12]], '#F4F6FB', L); eli(-0.08, 0.8, 0.38, 0.1, '#FFFFFF', L); eli(-0.08, 0.79, 0.33, 0.075, '#5B3218');
+          c.fillStyle = 'rgba(90,100,125,0.16)'; c.beginPath(); c.moveTo(px(0.05), py(0.7)); c.lineTo(px(0.29), py(0.75)); c.lineTo(px(0.26), py(0.12)); c.lineTo(px(0.19), py(0.01)); c.lineTo(px(0.02), py(0.01)); c.closePath(); c.fill();
+          lw(0.03); c.strokeStyle = 'rgba(255,255,255,0.75)'; for (const x of [-0.2, 0.02]) { c.beginPath(); c.moveTo(px(x), py(0.9)); c.quadraticCurveTo(px(x + 0.06 + 0.02 * Math.sin(t * 3)), py(1), px(x), py(1.1)); c.quadraticCurveTo(px(x - 0.06), py(1.2), px(x), py(1.3)); c.stroke(); } break; }
+        case 'baleia': {
+          const b = '#4E7FA8', L = '#234561';
+          c.beginPath(); c.moveTo(px(0.5), py(0.42)); c.bezierCurveTo(px(0.48), py(0.95), px(0.15), py(1), px(-0.05), py(0.86)); c.bezierCurveTo(px(-0.22), py(0.74), px(-0.33), py(0.62), px(-0.4), py(0.66));
+          c.bezierCurveTo(px(-0.42), py(0.9), px(-0.47), py(1), px(-0.5), py(0.98)); c.bezierCurveTo(px(-0.5), py(0.75), px(-0.48), py(0.6), px(-0.44), py(0.54)); c.bezierCurveTo(px(-0.3), py(0.2), px(-0.05), py(0), px(0.2), py(0.02)); c.bezierCurveTo(px(0.4), py(0.04), px(0.5), py(0.18), px(0.5), py(0.42)); c.closePath();
+          c.fillStyle = b; c.fill(); c.strokeStyle = L; c.stroke(); c.save(); c.clip(); eli(0.2, 0.02, 0.36, 0.3, '#C9DCE8'); for (let k = 0; k < 6; k++) lin([[0.46 - k * 0.055, 0.3], [0.4 - k * 0.07, 0]], '#8FB0C6', 0.02); c.restore(); lw();
+          pol([[0.18, 0.28], [0.06, 0.0], [0.0, 0.03], [0.1, 0.32]], '#3F6C92', L); eli(0.36, 0.46, 0.014, 0.045, '#0D1B26'); eli(0.364, 0.475, 0.005, 0.015, '#FFF'); lin([[0.49, 0.36], [0.3, 0.33]], L, 0.03); break; }
+        case 'mao': {
+          const b = '#E9B48A', L = '#8A5A3A'; cx(-0.26, 0, 0.22, 0.14, 0.05, '#2CB5A0', '#17695D');
+          c.save(); c.translate(px(0.24), py(0.36)); c.rotate(0.6); U.rr(c, -0.08 * w, -0.34 * h, 0.16 * w, 0.36 * h, 0.08 * w); c.fillStyle = b; c.fill(); c.strokeStyle = L; c.stroke(); c.restore();
+          for (const [x, y] of [[-0.3, 0.84], [-0.14, 0.96], [0.02, 1], [0.18, 0.93]]) cx(x - 0.075, 0.42, x + 0.075, y, 0.075, b, L);
+          cx(-0.385, 0.12, 0.27, 0.56, 0.14, b, L); cx(-0.36, 0.44, 0.245, 0.6, 0.02, b); lin([[-0.24, 0.42], [0.02, 0.36], [0.16, 0.42]], '#C98D62', 0.022); lin([[-0.26, 0.32], [-0.02, 0.28]], '#C98D62', 0.022); break; }
+        case 'boliche': { const L = '#120C2A'; eli(0, 0.5, 0.5, 0.5, '#3B2A86', L); eli(-0.18, 0.72, 0.14, 0.09, 'rgba(255,255,255,0.35)', null, -0.6); eli(0.08, 0.72, 0.045, 0.05, L); eli(0.22, 0.68, 0.045, 0.05, L); eli(0.14, 0.56, 0.052, 0.058, L); break; }
+        case 'porta': { const b = '#A9683A', L = '#4E2C14'; cx(-0.5, 0, 0.5, 1, 0.02, '#F2EADB', L); cx(-0.42, 0, 0.42, 0.96, 0.01, b, L); for (const [y0, y1] of [[0.08, 0.42], [0.52, 0.88]]) for (const [x0, x1] of [[-0.33, -0.04], [0.04, 0.33]]) cx(x0, y0, x1, y1, 0.02, '#8E5329', L); eli(0.34, 0.47, 0.045, 0.02, '#F2C53D', L); break; }
+        case 'eiffel': {
+          const b = '#8A6240', L = '#4B3019', lar = (y) => 0.5 * Math.pow(1 - y, 2.1) + 0.012, N = 22;
+          for (const k of [-1, 1]) { const f = [], d = []; for (let i = 0; i <= N; i++) { const y = i / N * 0.93; f.push([k * lar(y), y]); d.unshift([k * Math.max(0, lar(y) - 0.15 * (1 - y) - 0.004), y]); } pol(f.concat(d), b, L); }
+          for (let i = 1; i < N; i++) { const y = i / N * 0.93, y2 = (i + 1) / N * 0.93; if (y > 0.36) { lin([[-lar(y), y], [lar(y2), y2]], L, 0.008); lin([[lar(y), y], [-lar(y2), y2]], L, 0.008); } } lw();
+          for (const y of [0.2, 0.4, 0.88]) cx(-lar(y) - 0.03, y - 0.012, lar(y) + 0.03, y + 0.012, 0.004, b, L);
+          lw(0.03); c.strokeStyle = b; c.beginPath(); c.ellipse(px(0), py(0.03), 0.3 * w, 0.13 * h, 0, Math.PI, TAU); c.stroke(); lw(); cx(-0.014, 0.92, 0.014, 1, 0.002, L); break; }
+        case 'cubo': { const L = '#8FA3BE'; pol([[-0.5, 0], [0.3, 0], [0.3, 0.76], [-0.5, 0.76]], '#EEF4FC', L); pol([[-0.5, 0.76], [-0.3, 1], [0.5, 1], [0.3, 0.76]], '#FFFFFF', L); pol([[0.3, 0], [0.5, 0.24], [0.5, 1], [0.3, 0.76]], '#C9D6E8', L); pol([[-0.42, 0.6], [-0.3, 0.7], [-0.36, 0.45]], '#FFFFFF'); break; }
+      }
+    }
+
     /* objetos que ficam de pe no chao: (X, Yb) = centro da base */
     function desenharChao(o, X, Yb, w, h, t, ex) {
       const tipo = o.tipo;
       if (tipo === 'objeto' && o.mascote) { desenharRedondo(o, X, Yb - h / 2, h / 2, t, ex); return; }
       c.lineJoin = 'round'; c.lineCap = 'round';
+      if (PROPRIOS[tipo]) { desenharProprio(o, X, Yb, w, h, t); return; }
       if (tipo === 'inseto') {
         const base = hex(o.cor, '#B8452A'), esc = tom(base, -0.5), u = w;
         c.strokeStyle = esc; c.lineWidth = Math.max(1, 0.028 * u);
@@ -689,7 +779,7 @@
       } else if (o.tipo === 'arvore') {
         ret(X - 0.12 * w, X + 0.12 * w, Yb - 0.6 * h, Yb, '#8A4B2C'); ret(X + 0.02 * w, X + 0.07 * w, Yb - 0.6 * h, Yb, '#6E3820');
       } else {
-        ret(X - 0.5 * w, X + 0.5 * w, Yb - h, Yb, hex(o.cor, o.tipo === 'montanha' ? '#6E6A86' : '#7F93B8'));
+        ret(X - 0.5 * w, X + 0.5 * w, Yb - h, Yb, PROPRIOS[o.tipo] ? COR_PROPRIA[o.tipo] : hex(o.cor, o.tipo === 'montanha' ? '#6E6A86' : '#7F93B8'));
       }
     }
 

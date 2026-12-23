@@ -1844,7 +1844,10 @@
           c.save(); c.translate(250, y); c.scale(s, s); c.beginPath(); c.arc(0, 0, 105, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,0.1)'; c.fill(); c.lineWidth = 8; c.strokeStyle = COR_ICONE[it.icone] || '#FFF'; c.stroke();
           c.save(); c.scale(70, 70); c.fillStyle = c.strokeStyle = COR_ICONE[it.icone] || '#FFF'; c.lineWidth = 0.15; (ICONES_ESQ[it.icone] || ICONES_ESQ.alerta)(c); c.restore(); c.restore();
           c.save(); c.globalAlpha = U.clamp(q / 0.25, 0, 1); c.font = '70px "Lilita One", sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#FFF';
-          const ls = U.linhas(c, String(it.texto || '').toUpperCase(), 560).slice(0, viva && passo >= 240 ? 3 : 2); ls.forEach((l, k) => c.fillText(l, 400, y + (k - (ls.length - 1) / 2) * 76)); c.restore(); });   /* cena 2 viva: 3a linha (antes cortava 'EL CALOR ABLANDA EL') */
+          /* 23/12: a frase inteira SEMPRE aparece; se passar do teto de linhas a letra diminui (antes a 3a linha era jogada fora: 'ARRIBA EL VAIVEN ES') */
+          const teto = passo >= 240 ? 3 : 2, txt = String(it.texto || '').toUpperCase(); let px = 70, ls = U.linhas(c, txt, 560);
+          while (ls.length > teto && px > 40) { px -= 2; c.font = px + 'px "Lilita One", sans-serif'; ls = U.linhas(c, txt, 560); }
+          ls.forEach((l, k) => c.fillText(l, 400, y + (k - (ls.length - 1) / 2) * px * 1.086)); c.restore(); });   /* cena 2 viva: 3a linha (antes cortava 'EL CALOR ABLANDA EL') */
       }
       if (o && o.esqInset && (!viva || o.insetOk)) quadrinho(local);
       return true;
