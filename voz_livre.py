@@ -61,7 +61,7 @@ import tempfile
 import wave
 
 SR = 24000
-MOTORES = ("chatterbox", "kokoro")
+MOTORES = ("chatterbox", "kokoro", "qwen")
 
 # AS DUAS CHAVES DA TROCA (lidas por `palito_v5.sintetizar`; o ambiente
 # VOZ_EDGE_VIRA / VOZ_RESERVA_LIVRE sobrepoe):
@@ -80,6 +80,9 @@ _PACOTES = {
     "chatterbox": ["chatterbox-tts>=0.1.4,<0.2"],
     "kokoro": ["kokoro==0.9.4", "soundfile"],
     "whisper": ["faster-whisper==1.1.1"],
+    # 23/12 (dono: "a melhor ferramenta, no metodo de melhor qualidade"): Qwen3-TTS 1.7B, Apache-2.0. O clone do
+    # chatterbox foi reprovado por soar robotico. Venv proprio: o transformers dele e' outro.
+    "qwen": ["qwen-tts==0.1.1", "faster-whisper==1.1.1", "resemblyzer==0.1.4", "setuptools<81"],
 }
 _PRONTO = set()
 
@@ -182,8 +185,26 @@ _FRASE_REF = {
 VENV = os.environ.get("VOZ_LIVRE_VENV") or os.path.join(tempfile.gettempdir(), "voz_livre_venv")
 
 
+VENV_QWEN = os.environ.get("VOZ_QWEN_VENV") or os.path.join(tempfile.gettempdir(), "voz_qwen_venv")
+
+
 def _py_venv():
     return os.path.join(VENV, "bin", "python")
+
+
+def _garantir_venv_qwen():
+    py = os.path.join(VENV_QWEN, "bin", "python")
+    marca = os.path.join(VENV_QWEN, ".pronto")
+    if os.path.exists(marca):
+        return py
+    print(f"[voz-livre] montando o ambiente do Qwen em {VENV_QWEN} (~3 min, uma vez por render)", flush=True)
+    cpu = "https://download.pytorch.org/whl/cpu"
+    subprocess.run([sys.executable, "-m", "venv", VENV_QWEN], check=True)
+    pip = [py, "-m", "pip", "install", "--quiet", "--disable-pip-version-check"]
+    subprocess.run(pip + _TORCH + ["--index-url", cpu], check=True)
+    subprocess.run(pip + _PACOTES["qwen"] + ["--extra-index-url", cpu], check=True)
+    open(marca, "w").write("ok")
+    return py
 
 
 def _garantir_venv():
@@ -382,6 +403,23 @@ def _chatterbox(texto, cfg, destino, tmp):
     return None, len(x) / float(m.sr)
 
 
+def _qwen(texto, cfg, destino, tmp):
+    """Clone com o Qwen3-TTS: le cada trecho `tentativas` vezes e fica com a melhor leitura (voz_qwen_sint.ler).
+    A referencia e' `ref_url`; o texto dela vem de `ref_texto` ou do .txt ao lado do arquivo."""
+    import numpy as np
+    import voz_qwen_sint as Q
+    if not cfg.get("ref_url"):
+        raise ValueError("motor qwen sem ref_url")
+    pedacos = []
+    for frase in _frases(texto, 300):
+        x, r = Q.ler(frase, cfg["ref_url"], _lingua(cfg), tmp, cfg.get("ref_texto"), int(cfg.get("tentativas") or 3))
+        print(f"[voz-livre] qwen: erro {r['wer']}, semelhanca {r['sem']}, leitura {r['tentativa']}", file=sys.stderr)
+        pedacos += [Q.V.limpar(x), np.zeros(int(0.12 * Q.SR), dtype="float32")]
+    x = np.concatenate(pedacos[:-1])
+    _gravar(destino, x, Q.SR)
+    return None, len(x) / float(Q.SR)
+
+
 # =====================================================================
 # marca por palavra: faster-whisper alinhado ao TEXTO PEDIDO
 # =====================================================================
@@ -500,20 +538,27 @@ class _Trabalhador:
     """O processo do venv isolado: uma linha JSON por pedido, uma por resposta.
     Os logs dele vao para o stderr (aparecem no log do Action); o stdout e' so'
     do protocolo."""
-    _p = None
+    _ps = {}            # um processo por ambiente: o do Qwen e o dos outros dois
 
     @classmethod
     def pedir(cls, pedido):
-        if cls._p is None or cls._p.poll() is not None:
-            _garantir_venv()
-            cls._p = subprocess.Popen([_py_venv(), os.path.abspath(__file__), "--servidor"],
-                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
-        cls._p.stdin.write(json.dumps(pedido, ensure_ascii=False) + "\n")
-        cls._p.stdin.flush()
+        motor = pedido.get("motor") or (pedido.get("cfg") or {}).get("motor") or "chatterbox"
+        amb = "qwen" if motor == "qwen" else "livre"
+        p = cls._ps.get(amb)
+        if p is None or p.poll() is not None:
+            if amb == "qwen":
+                py = _garantir_venv_qwen()
+            else:
+                _garantir_venv()
+                py = _py_venv()
+            p = cls._ps[amb] = subprocess.Popen([py, os.path.abspath(__file__), "--servidor"],
+                                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+        p.stdin.write(json.dumps(pedido, ensure_ascii=False) + "\n")
+        p.stdin.flush()
         # so' a linha marcada e' resposta: qualquer outra coisa que vaze para o
         # stdout do trabalhador (run 39823974750) vai para o log e e' ignorada
         while True:
-            linha = cls._p.stdout.readline()
+            linha = p.stdout.readline()
             if not linha:
                 raise RuntimeError("o trabalhador da voz livre morreu (ver o log acima)")
             if linha.startswith(_MARCA):
@@ -566,6 +611,8 @@ def _sintetizar_local(texto, cfg, destino, motor=None):
     falado, par = _texto_falado(texto, cfg)
     if motor == "kokoro":
         _kokoro(falado, cfg, cru)
+    elif motor == "qwen":
+        _qwen(falado, cfg, cru, tmp)
     else:
         _chatterbox(falado, cfg, cru, tmp)
     _acabamento(cru, destino)
