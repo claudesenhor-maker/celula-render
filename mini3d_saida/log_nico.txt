@@ -1,0 +1,29 @@
+00:00.630  cycles           | WARNING CUEW initialization failed: Error opening the library
+00:56.374  render           | Saved: 'saida/nico_neutro.png'
+01:44.889  render           | Saved: 'saida/nico_susto.png'
+02:31.199  render           | Saved: 'saida/nico_alivio.png'
+03:17.493  render           | Saved: 'saida/nico_nojo.png'
+04:04.015  render           | Saved: 'saida/nico_dor.png'
+[WARN ] services.assetservice ..................: Tried to locate non-existing asset eyelashes01/eyelashes01.mhclo
+[WARN ] services.assetservice ..................: Tried to locate non-existing asset teeth_base/teeth_base.mhclo
+[WARN ] services.assetservice ..................: Tried to locate non-existing asset tongue01/tongue01.mhclo
+registro residuo mm 0.42 804
+registro residuo mm 0.16 804
+registro residuo mm 0.08 804
+montou 8.387829780578613
+neutro 55.744497776031494
+susto 104.25895619392395
+alivio 150.5682201385498
+nojo 196.86208868026733
+dor 243.38440895080566
+Blender 5.2.6 LTS (hash 7ff2de0bb2c1 built 2026-12-15 01:35:40)
+OBJ import of 'base.obj' took 16.12 ms
+OBJ import of 'teeth_base.obj' took 2.96 ms
+OBJ import of 'tongue01.obj' took 0.52 ms
+OBJ import of 'eyelashes01.obj' took 0.48 ms
+
+Blender quit
+
+real	4m4.272s
+user	15m20.609s
+sys	0m4.945s
