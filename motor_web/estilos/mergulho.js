@@ -42,6 +42,20 @@
     return String(Math.round(x * 100) / 100);
   }
   function virgulas(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  /* 23/12 (teste ee3-qtg-mergulho, Que Tan Grande): espanhol, escala longa -- 1e9 e' "mil millones", 1e12 e' "billon". */
+  const NOMES_ES = ['MILL', 'BILL', 'TRILL', 'CUATRILL', 'QUINTILL', 'SEXTILL', 'SEPTILL', 'OCTILL', 'NONILL', 'DECILL'];
+  function formatarEs(n) {
+    if (!(n > 0) || !Number.isFinite(n)) return '0';
+    if (n < 10) return String(Math.round(n * 10) / 10);
+    if (n < 1e6) return virgulas(sig3(n));
+    let g = Math.floor(Math.log10(n) / 3), m = sig3(n / Math.pow(10, 3 * g));
+    if (m >= 1000) { g += 1; m = sig3(m / 1000); }
+    const par = Math.floor(g / 2) - 1, mil = g % 2 === 1;
+    if (par >= NOMES_ES.length) return mant(m) + ' ×10^' + (3 * g);
+    if (mil) return (m === 1 ? 'MIL ' : mant(m) + ' MIL ') + NOMES_ES[par] + 'ONES';
+    return mant(m) + ' ' + NOMES_ES[par] + (m === 1 ? 'ÓN' : 'ONES');
+  }
+  const espanhol = (spec) => /^es/i.test(String((spec && spec.idioma) || ''));
   function formatar(n) {
     if (!(n > 0) || !Number.isFinite(n)) return '0';
     if (n < 10) return String(Math.round(n * 10) / 10);
@@ -51,8 +65,9 @@
     if (g < NOMES.length) return mant(m) + ' ' + NOMES[g];
     return mant(m) + ' ×10^' + (3 * g);
   }
-  function medida(m) {
+  function medida(m, es) {
     const ly = 9.4607e15;
+    if (es && m >= 1000) return m < ly * 0.1 ? formatarEs(m / 1000) + ' KM' : formatarEs(m / ly) + ' AÑOS LUZ';
     if (m < 0.01) return virgulas(m * 1000 * 10) / 10 + ' MM';
     if (m < 1) return (Math.round(m * 1000) / 10) + ' CM';
     if (m < 1000) return (m < 10 ? Math.round(m * 100) / 100 : virgulas(m)) + ' M';
@@ -169,8 +184,10 @@
     const MODO = spec.modo === 'inside' ? 'inside' : 'across';
     const un = spec.unidade || {};
     const ICONE = String(un.icone || 'formiga').toLowerCase();
-    const LINHA = String(un.linha || (plural(un.plural ? un.plural : (un.nome || 'ANT')).replace(/SS$/, 'S') + (MODO === 'inside' ? ' FIT INSIDE' : ' ACROSS'))).toUpperCase();
-    const LINHA_U = (un.plural && !un.linha) ? String(un.plural).toUpperCase() + (MODO === 'inside' ? ' FIT INSIDE' : ' ACROSS') : LINHA;
+    const ES = espanhol(spec), num2txt = ES ? formatarEs : formatar;
+    const pluralEs = String(un.plural || un.nome || 'HORMIGAS').toUpperCase();
+    const LINHA = ES ? String(un.linha || pluralEs + (MODO === 'inside' ? ' CABEN ADENTRO' : ' EN FILA')).toUpperCase() : String(un.linha || (plural(un.plural ? un.plural : (un.nome || 'ANT')).replace(/SS$/, 'S') + (MODO === 'inside' ? ' FIT INSIDE' : ' ACROSS'))).toUpperCase();
+    const LINHA_U = (un.plural && !un.linha && !ES) ? String(un.plural).toUpperCase() + (MODO === 'inside' ? ' FIT INSIDE' : ' ACROSS') : LINHA;
     const FINAL = spec.final || {};
     const HC = 0.575 * H;
 
@@ -189,7 +206,10 @@
 
     /* geometria do mundo (metros, y para cima, chao em y=0) */
     let ultimoChao = -1;
-    for (let j = 0; j < N; j++) { if (CHAO[OBS[j].tipo] && ultimoChao === j - 1) ultimoChao = j; }
+    /* 23/12: a unidade redonda (balon, moneda) tirava TODOS os objetos do chao -- pessoa, torre e montanha viravam bolas
+       (6 de 20 no Size Dive). So' no espanhol por ora; no ingles o conserto espera o ok do dono (spec.unidade_no_chao liga). */
+    const NO_CHAO = (ES || spec.unidade_no_chao) && N > 1 && !CHAO[OBS[0].tipo] && OBS[0].tipo === 'objeto' && !!CHAO[OBS[1].tipo];
+    for (let j = 0; j < N; j++) { if ((CHAO[OBS[j].tipo] || (j === 0 && NO_CHAO)) && ultimoChao === j - 1) ultimoChao = j; }
     OBS.forEach((o, j) => {
       const [w, h] = caixa(o.tipo, o.tamanho_m);
       o.w = w; o.h = h; o.chao = j <= ultimoChao;
@@ -556,6 +576,7 @@
     /* objetos que ficam de pe no chao: (X, Yb) = centro da base */
     function desenharChao(o, X, Yb, w, h, t, ex) {
       const tipo = o.tipo;
+      if (tipo === 'objeto' && o.mascote) { desenharRedondo(o, X, Yb - h / 2, h / 2, t, ex); return; }
       c.lineJoin = 'round'; c.lineCap = 'round';
       if (tipo === 'inseto') {
         const base = hex(o.cor, '#B8452A'), esc = tom(base, -0.5), u = w;
@@ -826,7 +847,7 @@
       if (fadeTopo > 0) {
         c.save(); c.globalAlpha = fadeTopo;
         const n = st.N;
-        const num = n < 1.5 && st.final < 0 ? '1' : '≈ ' + formatar(n);
+        const num = n < 1.5 && st.final < 0 ? '1' : '≈ ' + num2txt(n);
         let laranja = 0;
         if (st.final < 0 && st.j > 0) { const dk = t - st.landT; laranja = dk >= 0 && dk < 1.1 ? (dk < 0.8 ? 1 : 1 - (dk - 0.8) / 0.3) : 0; }
         if (st.final >= 0) laranja = 1;
@@ -849,14 +870,14 @@
           c.globalAlpha = fadeTopo * ap;
           const nome = OBS[nomeIdx].nome.toUpperCase();
           texto(nome, W / 2, 0.172 * H, Math.round(84 * S), '#FFFFFF', FONTE, 'center', W * 0.9);
-          const linha = nomeIdx === 0 ? '≈ ' + medida(OBS[0].tamanho_m) + (MODO === 'inside' ? ' WIDE' : ' LONG') : LINHA_U;
+          const linha = nomeIdx === 0 ? '≈ ' + medida(OBS[0].tamanho_m, ES) + (ES ? (OBS[0].tipo === 'pessoa' ? ' DE ALTO' : ' DE LARGO') : MODO === 'inside' ? ' WIDE' : ' LONG') : LINHA_U;
           espacado(linha, W / 2, 0.205 * H, Math.round(32 * S), CIANO, 3 * S);
         }
         c.restore();
       }
       /* fecho */
       if (st.final >= 0) {
-        const tf = st.tf, perg = String(FINAL.pergunta || 'WHERE DOES IT END?').toUpperCase(), resp = String(FINAL.resposta || '').toUpperCase();
+        const tf = st.tf, perg = String(FINAL.pergunta || (ES ? '¿DÓNDE TERMINA?' : 'WHERE DOES IT END?')).toUpperCase(), resp = String(FINAL.resposta || '').toUpperCase();
         const t1 = resp ? 1.35 : 1e9;
         const aP = clamp((tf - 0.12) / 0.25, 0, 1) * (tf < t1 ? 1 : clamp(1 - (tf - t1) / 0.2, 0, 1));
         const linhasDe = (s, px) => {
@@ -903,5 +924,5 @@
   }
 
   const M = typeof MOTORES !== 'undefined' ? MOTORES : (G.MOTORES = G.MOTORES || {});
-  M.mergulho = { criar, formatar, linhaDoTempo, durUnidade, contagem, objetos, fontes: ['80px Anton', '600 40px Oswald'] };
+  M.mergulho = { criar, formatar, formatarEs, linhaDoTempo, durUnidade, contagem, objetos, fontes: ['80px Anton', '600 40px Oswald'] };
 })(typeof window !== 'undefined' ? window : globalThis);

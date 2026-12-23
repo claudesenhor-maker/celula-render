@@ -1046,7 +1046,7 @@
     // T524: um insert do objeto real da primeira cena; a camera e fixa por 1,2 s.
     // A cena original e seus materiais nunca sao alterados.
     const feed524 = (() => {
-      if (spec.cell_id !== CANAL524) return null;
+      if (spec.cell_id !== CANAL524 || spec.sem_feed524) return null;   /* 23/12 teste da abertura (montar_web._teste_abertura_mini): sem o insert o video ja' comeca na cena 1 */
       const o = cenas[0], cn = spec.cenas[0];
       const origem = (o.criados || []).find(g => !g.userData.ehPessoa) || o.globoG || o.gente[0];
       if (!origem) return null;   /* 28/11: sem objeto na 1a cena o insert e' pulado -- antes o throw derrubava o render inteiro */

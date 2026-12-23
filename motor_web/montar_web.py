@@ -661,8 +661,24 @@ def _relogio_quiz(spec, c):
     return c["fim"] - rev - (_fim_quiz(spec) if ultima else 0.0)
 
 
+CANAL_MINI = "1b4f4574-77e2-5c30-8245-93f3b00e0407"
+
+
+def _teste_abertura_mini(spec):
+    """23/12 (dono: "4 sim"): teste ee3-mini-abertura. Metade dos videos do MINI sai SEM o insert T524 (1,2 s de objeto
+    solto em fundo liso) e ja' comeca na cena 1. O sorteio e' pelo fila_id (sha1 par = sem), entao da' para saber o braco
+    de qualquer video depois. `sem_feed524` ja' no spec manda no sorteio."""
+    if spec.get("cell_id") != CANAL_MINI or spec.get("estilo") != "lowpoly":
+        return
+    if "sem_feed524" not in spec:
+        import hashlib
+        spec["sem_feed524"] = int(hashlib.sha1(str(spec.get("fila_id") or "").encode()).hexdigest(), 16) % 2 == 0
+    print(f"[web] teste ee3-mini-abertura: {'B sem' if spec['sem_feed524'] else 'A com'} a abertura T524")
+
+
 def linha_do_tempo(spec, tmp, modo_tts, fmt=None):
     """Duracao de cada cena e, nos narrados, a voz e as palavras."""
+    _teste_abertura_mini(spec)
     if spec.get("estilo") == "mergulho":
         spec["cenas"] = _cenas_mergulho(spec)
         spec["narrado"] = False

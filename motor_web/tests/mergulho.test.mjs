@@ -120,3 +120,20 @@ test('mergulho SD-2: mergulho_unidade_s encurta so a unidade, py == js; sem a ch
   py[0].forEach((c, i) => { assert.equal(c.acao, sd[i].acao); assert(Math.abs(c.dur_s - (sd[i].fim - sd[i].ini)) < 0.002, 'cena ' + i); });
  }
 });
+
+test('mergulho em espanhol (QTG): escala longa, textos e unidade redonda no chao', () => {
+ const h = carregar(), {M} = h;
+ assert.equal(M.formatarEs(5440), '5,440'); assert.equal(M.formatarEs(1e6), '1 MILLÓN'); assert.equal(M.formatarEs(20.61e6), '20.6 MILLONES');
+ assert.equal(M.formatarEs(999.7e6), 'MIL MILLONES'); assert.equal(M.formatarEs(45.4e9), '45.4 MIL MILLONES'); assert.equal(M.formatarEs(1e12), '1 BILLÓN');
+ assert.equal(M.formatarEs(3e15), '3 MIL BILLONES'); assert.equal(M.formatarEs(2e18), '2 TRILLONES'); assert.match(M.formatarEs(1e90), /×10\^/);
+ const es = {...SPEC, idioma: 'es-MX', unidade: {nome: 'Balón', plural: 'Balones', rotulo: 'Un balón', tamanho_m: 0.22, icone: 'bola'},
+  itens: [{nome: 'Tú', tamanho_m: 1.7, tipo: 'pessoa'}, {nome: 'Torre Latinoamericana', tamanho_m: 181, tipo: 'torre'}, {nome: 'Aconcagua', tamanho_m: 6961, tipo: 'montanha'}, {nome: 'La Luna', tamanho_m: 3474800, tipo: 'lua'}],
+  final: {pergunta: '¿Y tú dónde quedas?', resposta: ''}};
+ const cenas = M.linhaDoTempo(es), motor = M.criar({getContext: () => h.ctx}, {...es, cenas, dur_s: cenas.at(-1).fim}, h.U);
+ assert.deepEqual(Array.from(motor.objetos, o => o.chao), [true, true, true, true, false], 'balon, pessoa, torre e montanha no chao');
+ h.texts.length = 0; for (let t = 0; t < cenas.at(-1).fim; t += 0.25) motor.quadro(t);
+ const tudo = h.texts.join(' ');
+ assert.doesNotMatch(tudo, /ACROSS|INSIDE|LONG|WIDE|MILLION|LIGHT|THOUSAND/); assert.match(tudo, /TORRE LATINOAMERICANA/);
+ const en = M.criar({getContext: () => h.ctx}, {...es, idioma: 'en-US'}, h.U);
+ assert.deepEqual(Array.from(en.objetos, o => o.chao), [false, false, false, false, false], 'ingles inalterado');
+});
