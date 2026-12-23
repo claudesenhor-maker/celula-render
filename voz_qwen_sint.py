@@ -58,13 +58,27 @@ def _wav(ref, tmp):
     return dst
 
 
+def _formato(info=None):
+    """bf16 so' em processador que tem a instrucao; nos outros ele e' emulado e uma leitura de 8 s levou 50 min (23/12)."""
+    if info is None:
+        try:
+            with open('/proc/cpuinfo') as fh:
+                info = fh.read()
+        except OSError:
+            info = ''
+    f = 'bf16' if re.search(r'\b(avx512_bf16|amx_bf16)\b', info) else 'fp32'
+    nome = re.search(r'model name\s*:\s*(.+)', info)
+    print(f'[qwen] processador {nome.group(1).strip() if nome else "?"}: {f}', flush=True)
+    return f
+
+
 def modelo():
     if 'tts' not in _M:
         import torch
         from huggingface_hub import snapshot_download
         from qwen_tts import Qwen3TTSModel
         torch.set_num_threads(int(os.environ.get('CLONE_THREADS') or os.cpu_count() or 2))
-        dt = {'bf16': torch.bfloat16, 'fp32': torch.float32}[os.environ.get('QWEN_DTYPE', 'bf16')]
+        dt = {'bf16': torch.bfloat16, 'fp32': torch.float32}[os.environ.get('QWEN_DTYPE') or _formato()]
         _M['tts'] = Qwen3TTSModel.from_pretrained(snapshot_download(MODELO, revision=REVISAO), device_map='cpu', dtype=dt)
     return _M['tts']
 
