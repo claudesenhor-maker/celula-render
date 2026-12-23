@@ -1,0 +1,1 @@
+hdri:pool:4k hdri:indoor_pool:4k hdri:alps_field:4k hdri:kiara_7_late-afternoon:2k tex:rocky_trail:2k tex:snow_field_aerial:2k tex:rock_face_03:2k tex:square_tiles_03:2k model:rock_moss_set_01:2k model:rock_moss_set_02:2k model:fir_tree_01:1k model:fir_sapling_medium:1k model:lifebuoy:1k model:grass_medium_01:1k model:plastic_monobloc_chair_01:1k

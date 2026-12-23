@@ -1,0 +1,12 @@
+{
+ "tarefas": [
+  {
+   "nome": "nico",
+   "cmd": "mini3d/t_rosto.py -- nico saida/nico 100 64"
+  },
+  {
+   "nome": "bruno",
+   "cmd": "mini3d/t_rosto.py -- bruno saida/bruno 100 64"
+  }
+ ]
+}

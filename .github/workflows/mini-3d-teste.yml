@@ -1,0 +1,58 @@
+name: mini-3d-teste
+# Direcao de arte 3D do MINI: roda SO' na branch de teste. Nao usa segredos.
+on:
+  push:
+    branches: ['teste/mini-3d-20261223']
+    paths: ['mini3d/pedido.json']
+permissions:
+  contents: read
+concurrency: { group: mini-3d-teste, cancel-in-progress: false }
+jobs:
+  prepara:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    outputs: { m: '${{ steps.m.outputs.m }}', chave: '${{ steps.m.outputs.chave }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        run: |
+          echo "m=$(python3 -c "import json;print(json.dumps(json.load(open('mini3d/pedido.json'))['tarefas']))")" >> $GITHUB_OUTPUT
+          echo "chave=mini3d-$(cat mini3d/prepara_lento.sh mini3d/itens_mh.txt | sha256sum | cut -c1-16)" >> $GITHUB_OUTPUT
+      # so' o que vem do servidor lento entra no cache (~50 MB): nao disputa espaco com os caches de producao
+      - id: c
+        uses: actions/cache@v4
+        with: { path: /tmp/lento, key: '${{ steps.m.outputs.chave }}', restore-keys: 'mini3d-' }
+      - if: steps.c.outputs.cache-hit != 'true'
+        run: bash mini3d/prepara_lento.sh /tmp/lento
+  render:
+    needs: prepara
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy: { fail-fast: false, matrix: { t: '${{ fromJSON(needs.prepara.outputs.m) }}' } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with: { path: /tmp/lento, key: '${{ needs.prepara.outputs.chave }}', fail-on-cache-miss: true }
+      - run: sudo apt-get update -qq; sudo apt-get install -y -qq libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxxf86vm1 libxfixes3 ffmpeg
+      - run: bash mini3d/prepara.sh /tmp/m3d /tmp/lento
+      - env: { MINI3D_R: /tmp/m3d, MINI3D_MH: /tmp/m3d/mh, MINI3D_HBM: /tmp/m3d/hbm/human-base-meshes-bundle-v1.4.1/human_base_meshes_bundle.blend, BLENDER_USER_RESOURCES: /tmp/m3d/bl_user, T: '${{ matrix.t.cmd }}' }
+        run: |
+          mkdir -p saida; nproc; free -m | head -2
+          bash -c "set -o pipefail; time /tmp/m3d/blender/blender -b --python-exit-code 3 --python $T" 2>&1 | grep -vE '^Fra:|^INFO|\[INFO' | tee saida/log_${{ matrix.t.nome }}.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'r-${{ matrix.t.nome }}', path: saida, retention-days: 7 }
+  entrega:
+    needs: render
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: teste/mini-3d-20261223 }
+      - uses: actions/download-artifact@v4
+        with: { path: mini3d_saida, merge-multiple: true }
+      - run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add mini3d_saida; git commit -qm "saida ${{ github.run_id }}" || exit 0
+          for i in 1 2 3; do git pull -q --rebase && git push origin HEAD:teste/mini-3d-20261223 && break; sleep 5; done
