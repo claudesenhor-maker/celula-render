@@ -85,12 +85,16 @@
     lua_perto: /\b(moon\b|tides?\b|lua\b|luna\b|mar\u00e9|mareas? (altas?|bajas?|del|de la)\b)/i,
     esquenta: new RegExp(PISTAS_BASE.esquenta.source + '|\\b(hierv\\w*|herv\\w*|calient\\w*|vapor\\b|quem\\w*|grados\\b|ardor\\w*|arde\\b|arder\\b|ardiendo)', 'i'),
     tremor: new RegExp(PISTAS_BASE.tremor.source + '|\\b(sismo\\w*|temblor\\w*|tiembl\\w*|sacud\\w*|mece\\w*|meci\\w*|oscil\\w*|vaiv)', 'i'),
+    /* 23/12: 'Llueve' nao era pista de chuva e 'tapa corrida' / 'corriente' viravam gente correndo (o video da chuva saiu com ceu limpo) */
+    chove: new RegExp(PISTAS_BASE.chove.source + '|\\b(lluev\\w*|lluv\\w*|llov\\w*|aguacero\\w*|chubasco\\w*)', 'i'),
+    corre: /\b(run(s|ning)?|flee\w*|escap(a|as|an|ar|es|e)|huy\w*|huir|corre(s|n|r|mos)?|corriendo|corras?|corran)\b/i,
     vento: new RegExp(PISTAS_BASE.vento.source + '|\\b(viento\\w*|brisa\\w*|r\u00e1faga\\w*|rafaga\\w*)', 'i'),
   });
   function acaoCoerente(cn, i, PISTAS_X) {
     const PISTAS = PISTAS_X || PISTAS_BASE;
     const txt = String(cn.texto || ''), pedida = cn.acao || 'mostra';
     if (NEUTRAS[pedida] || (PISTAS[pedida] && PISTAS[pedida].test(txt))) return pedida;
+    if (PISTAS_X && pedida === 'incendio' && /\b(fuego\w*|humo\b|llamas?\b|llamarada\w*)/i.test(txt)) return pedida;   /* so' confirma o pedido: 'no hay humo' nao pode inventar incendio */
     // a primeira pista que bate, na ordem de PISTAS (do mais especifico ao geral)
     for (const a of Object.keys(PISTAS)) {
       if (PISTAS[a].test(txt)) {
