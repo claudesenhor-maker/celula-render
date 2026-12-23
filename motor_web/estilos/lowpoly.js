@@ -713,15 +713,23 @@
     // dentro do mar) e 'cocina que explota' virava uma rua de predios com uma caixa cinza.
     const CEN_PISTAS = [
       ['areia_movedica', /(arena movediza|areia movedi[cç]a|quicksand)/i],
-      ['cozinha', /\b(cocinas?|cozinhas?|kitchens?|hornos?|fornos?|ovens?|estufas?|fog[aã]o|stoves?|microondas|micro-ondas|microwaves?|harina|farinha|flour|sart[eé]n|frigideira|frying pan|nevera|geladeira|fridge)\b/i],
+      ['cozinha', /\b(cocinas?|cozinhas?|kitchens?|hornos?|fornos?|ovens?|estufas?|fog[aã]o|stoves?|microondas|micro-ondas|microwaves?|harina|farinha|flour|sart[eé]n|frigideira|frying pan|nevera|geladeira|fridge|ollas?|(?:el|un|tu|del?) caf[eé]|congelador|refrigerador|chocolate|comal|licuadora)(?![a-zà-ü])/i],
+      // 23/12: assunto de corpo e de casa saia numa rua de predios ('duermes' em pe' na cidade). Agora ha banheiro e quarto.
+      ['banheiro', /\b(regadera|ducha|te ba[nñ]as|ba[nñ]era|ba[nñ]arse|ba[nñ]o|champ[uú]|baldosas?|lavabo|inodoro|excusado|cepillas|enjuague|shower|bathtub|toothpaste)(?![a-zà-ü])/i],
+      ['quarto', /\b(duermes|dormir|dormido|te despiertas|cama|almohada|s[aá]banas?|cobija|cuarto|recamara|rec[aá]mara|ventilador|laptop|estornud[a-z]*|o[ií]dos?|oreja|pillow|bedroom)(?![a-zà-ü])/i],
     ];
+    // na rua de verdade, uma palavra solta ('regadera', 'cuarto') nao leva a historia para dentro de casa
+    const CEN_FORA = /(llueve|lluvia|\bmoto\b|\bcalle\b|\bplaya\b|\bal sol\b|tinaco|s[uú]per\b|\brayo|\bsismo|terremoto|\btierra\b|planeta|\bluna\b|alberca|piscina)/i;
+    const INTERIOR = { cozinha: 1, banheiro: 1, quarto: 1 };
     // o cenario achado vale para o VIDEO: "Tus pies se hundirían" nao repete "arena movediza", mas e' a mesma areia
-    const pistaDe = (txt) => { for (const [c, re] of CEN_PISTAS) if (re.test(txt)) return c; return null; };
-    const CEN_VIDEO = pistaDe([spec.titulo].concat(spec.cenas.map((c) => c.texto)).join(' | '));
+    const pistaDe = (txt) => { for (const [c, re] of CEN_PISTAS) if (re.test(txt)) { if ((c === 'banheiro' || c === 'quarto') && CEN_FORA.test(TXT_VIDEO)) return null; return c; } return null; };
+    const TXT_VIDEO = [spec.titulo].concat(spec.cenas.map((c) => c.texto)).join(' | ');
+    // quem manda e' o gancho (titulo + cena 1); o resto do texto so' decide se o gancho nao disser onde
+    const CEN_VIDEO = pistaDe([spec.titulo, (spec.cenas[0] || {}).texto].join(' | ')) || pistaDe(TXT_VIDEO);
     const GENERICOS = { praia: 1, oceano: 1, cidade: 1, campo: 1, deserto: 1 };
     function cenarioDaCena(cn) {
       const proprio = pistaDe(String(cn.texto || ''));
-      if (proprio) return proprio;
+      if (proprio && !(INTERIOR[proprio] && INTERIOR[CEN_VIDEO])) return proprio;   // dentro de casa a historia nao troca de comodo no meio
       if (CEN_VIDEO && (!cn.cenario || GENERICOS[cn.cenario])) return CEN_VIDEO;
       return cn.cenario || 'cidade';
     }
@@ -750,6 +758,31 @@
       const lamp = new T.Mesh(new T.ConeGeometry(0.45, 0.4, 10, 1, true), M('#2B2B2B')); lamp.position.set(0, 5.1, -0.5); g.add(lamp);
       const lb = brilho('rgba(255,225,160,1)', 2.2); lb.position.set(0, 4.85, -0.5); g.add(lb);
       g.userData = { alt: () => 0, bocas, interior: true };
+      return g;
+    }
+    // QUARTO e BANHEIRO (23/12): mesmo tamanho de comodo da cozinha, para a camera de interior servir aos tres.
+    function comodo(tipo) {
+      const g = new T.Group(), banho = tipo === 'banheiro';
+      const cx = (w, h, d, cor, x, y, z, ex) => { const m = new T.Mesh(caixaGeo(w, h, d), M(cor, ex)); m.position.set(x, y, z); g.add(m); return m; };
+      if (banho) { for (let i = -6; i < 6; i++) for (let j = -5; j < 5; j++) cx(1, 0.1, 1, (i + j) % 2 ? '#E8F1F4' : '#9CC4CF', i + 0.5, -0.05, j + 0.5); }
+      else { for (let i = 0; i < 12; i++) cx(0.98, 0.1, 10, i % 2 ? '#B98A5E' : '#AD7E53', i - 5.5, -0.05, 0); cx(5, 0.04, 3.6, '#D9705F', 0.6, 0.02, 0.6); cx(4.5, 0.045, 3.1, '#F0D9B5', 0.6, 0.025, 0.6); }
+      cx(12, 6, 0.3, banho ? '#CFE6EA' : '#8FB2C9', 0, 3, -3.6); cx(0.3, 6, 10, banho ? '#BBD8DE' : '#7FA3BB', -5.6, 3, 1.3); cx(12, 0.25, 0.1, '#FFFFFF', 0, 0.12, -3.4);
+      if (banho) {
+        for (let i = 0; i < 12; i++) for (let j = 0; j < 3; j++) cx(0.94, 0.94, 0.04, (i + j) % 2 ? '#F5FAFB' : '#E3F0F3', i - 5.5, 0.75 + j, -3.43);
+        cx(3.2, 1, 1.4, '#FFFFFF', -3.6, 0.5, -2.6); cx(2.8, 0.1, 1, '#8FD0E6', -3.6, 0.98, -2.6);                      // tina
+        cx(0.08, 3.6, 0.08, '#9AA3AA', -5, 2.2, -3.2); cx(0.7, 0.08, 0.08, '#9AA3AA', -4.7, 4, -3.2); const ch = new T.Mesh(new T.CylinderGeometry(0.32, 0.22, 0.16, 12), M('#9AA3AA')); ch.position.set(-4.35, 3.9, -3.1); g.add(ch);
+        cx(2.2, 0.9, 1, '#5D8AA0', 1.2, 0.45, -2.9); cx(2.4, 0.14, 1.15, '#FFFFFF', 1.2, 0.97, -2.85); const bc = new T.Mesh(new T.CylinderGeometry(0.42, 0.3, 0.18, 14), M('#DDE8EC')); bc.position.set(1.2, 1.1, -2.8); g.add(bc);
+        cx(0.08, 0.5, 0.08, '#9AA3AA', 1.2, 1.3, -3.2); cx(1.9, 1.9, 0.08, '#8A6B4A', 1.2, 2.9, -3.4); cx(1.65, 1.65, 0.1, '#D7EEF6', 1.2, 2.9, -3.38, { emis: '#33586A' });
+        cx(0.8, 0.5, 0.9, '#FFFFFF', 4, 0.35, -2.5); cx(0.9, 0.1, 1, '#EEF3F5', 4, 0.65, -2.5); cx(0.95, 1, 0.4, '#FFFFFF', 4, 1, -3.15);
+        cx(0.9, 1.3, 0.08, '#F2A65A', 2.9, 2.2, -3.38);
+      } else {
+        cx(4.2, 0.5, 2.3, '#8A5A36', -2.6, 0.35, -2.2); cx(4, 0.4, 2.2, '#FFFFFF', -2.6, 0.75, -2.2); cx(2.8, 0.22, 2.3, '#E2574C', -2, 0.95, -2.15); cx(0.9, 0.28, 1.7, '#F6F1E6', -4.05, 1.05, -2.2); cx(0.25, 1.9, 2.4, '#6E4527', -4.75, 0.95, -2.2);
+        cx(0.9, 0.9, 0.8, '#8A5A36', 0.3, 0.45, -2.9); const pe = new T.Mesh(new T.CylinderGeometry(0.06, 0.12, 0.5, 8), M('#3B3B3B')); pe.position.set(0.3, 1.15, -2.9); g.add(pe); const cu = new T.Mesh(new T.ConeGeometry(0.36, 0.42, 12, 1, true), M('#FFE2A0', { emis: '#B98A3A' })); cu.position.set(0.3, 1.55, -2.9); g.add(cu);
+        cx(2.2, 1.9, 0.1, '#BFE3FF', 2.9, 3.1, -3.42, { emis: '#3A6A8A' }); cx(2.4, 0.12, 0.16, '#FFFFFF', 2.9, 2.1, -3.4); cx(0.08, 1.9, 0.14, '#FFFFFF', 2.9, 3.1, -3.38); [-1, 1].forEach((k) => cx(0.5, 2.5, 0.16, '#F2B705', 2.9 + k * 1.4, 2.9, -3.34));
+        cx(1.9, 1.5, 0.8, '#A87447', 3.6, 0.75, -2.9); [0.45, 1.05].forEach((y) => cx(0.4, 0.07, 0.06, '#F0D9B5', 3.6, y, -2.47)); cx(1.3, 1, 0.07, '#FFFFFF', -2.6, 3.4, -3.42); cx(1.1, 0.8, 0.08, '#5DAA5A', -2.6, 3.4, -3.4);
+      }
+      const lb = brilho('rgba(255,225,160,1)', 2.2); lb.position.set(0, 4.85, -0.5); g.add(lb);
+      g.userData = { alt: () => 0, bocas: [], interior: true };
       return g;
     }
     function enfeitar(cen, r, sobre, o) {
@@ -894,9 +927,9 @@
         const solS = brilho('rgba(255,230,160,1)', 9); solS.position.set(-26, 10, -30); sc.add(solS); o.solS = solS;
         sol.position.set(-20, 8, 14);
       } else {
-        const interior = cen === 'cozinha';
+        const interior = !!INTERIOR[cen];
         const fogo = /(fuego|fogo|fire|llama|chama|explo|incend)/i.test(String(cn.texto || '') + ' ' + String(spec.titulo || ''));
-        const tr = interior ? cozinha(r, fogo) : terreno(cen === 'oceano' ? 'praia' : cen, r); sc.add(tr); o.terreno = tr; o.interior = interior;
+        const tr = cen === 'cozinha' ? cozinha(r, fogo) : interior ? comodo(cen) : terreno(cen === 'oceano' ? 'praia' : cen, r); sc.add(tr); o.terreno = tr; o.interior = interior;
         if (interior) { sc.background = new T.Color('#F2D7A6'); o.bocas = tr.userData.bocas; }
         else sc.fog = new T.Fog(new T.Color(CEU[hora][1]), 30, 70);
         // v3: o sol era um borrao que estourava o quadro; menor e mais suave
@@ -1567,10 +1600,12 @@
       for (let k = 0; k < n; k++) { const q = ((local * 0.9 + k / n) % 1), x = U.lerp(de[0], ate[0], q) + Math.sin(q * 9 + k) * 12, y = U.lerp(de[1], ate[1], q);
         g.save(); g.translate(x, y); g.scale(14, 14); g.globalAlpha = Math.sin(q * Math.PI); g.fillStyle = tipo === 'sal' ? '#F2F5F8' : '#4FA8FF'; (ICONES_ESQ[tipo] || ICONES_ESQ.gota)(g); g.restore(); }
     }
+    // 23/12: rotulo inteiro sempre ('PAPILAS QUEMADAS POR EL' perdia o fim): se passar de `max` linhas, a letra diminui.
+    function cabe(g, txt, larg, px, max) { const tx = String(txt || '').toUpperCase(); let ls = U.linhas(g, tx, larg); while (ls.length > max && px > 30) { px -= 2; g.font = px + 'px "Lilita One", sans-serif'; ls = U.linhas(g, tx, larg); } return ls; }
     function etiqueta(g, txt, x, y, ax, ay, s, cor) {
       g.save(); g.lineWidth = 5; g.strokeStyle = '#FFFFFF'; g.beginPath(); g.moveTo(ax, ay); g.lineTo(x - 20, y); g.stroke(); g.beginPath(); g.arc(ax, ay, 9, 0, Math.PI * 2); g.fillStyle = '#FFF'; g.fill();
       g.translate(x, y); g.scale(s, s); g.font = '52px "Lilita One", sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
-      const ls = U.linhas(g, String(txt || '').toUpperCase(), 330).slice(0, 3), w = Math.max(...ls.map((l) => g.measureText(l).width)) + 50, h = ls.length * 58 + 34;
+      const ls = cabe(g, txt, 330, 52, 3), w = Math.max(...ls.map((l) => g.measureText(l).width)) + 50, h = ls.length * 58 + 34;
       U.rr(g, -10, -h / 2, w, h, 26); g.fillStyle = cor || '#FFD23F'; g.fill(); g.fillStyle = '#111'; ls.forEach((l, q) => g.fillText(l, 15, -h / 2 + 46 + q * 58)); g.restore();
     }
     // ---------------------------------------------------------------------------------------------------------------
@@ -1638,7 +1673,7 @@
     function etiqueta3(g, txt, x, y, ax, ay, s, cor) {
       g.save(); g.lineWidth = 5; g.strokeStyle = '#FFFFFF'; g.beginPath(); g.moveTo(ax, ay); g.lineTo(x - 14, y); g.stroke(); g.beginPath(); g.arc(ax, ay, 10, 0, Math.PI * 2); g.fillStyle = '#FFFFFF'; g.fill();
       g.translate(x, y); g.scale(s, s); g.font = '46px "Lilita One", sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
-      const ls = U.linhas(g, String(txt || '').toUpperCase(), 262).slice(0, 3), w = Math.max(...ls.map((q) => g.measureText(q).width)) + 44, h = ls.length * 52 + 30;
+      const ls = cabe(g, txt, 262, 46, 4), w = Math.max(...ls.map((q) => g.measureText(q).width)) + 44, h = ls.length * 52 + 30;
       U.rr(g, -8, -h / 2, w, h, 24); g.fillStyle = cor || '#FFD23F'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#111111'; g.stroke(); g.fillStyle = '#111111'; ls.forEach((q, k) => g.fillText(q, 14, -h / 2 + 42 + k * 52)); g.restore(); return h;
     }
     function corpoV3(e, itens, tj, local, t) {
@@ -1675,9 +1710,9 @@
       if (sai) fluxo(c, CAM.saida, local, 6, 'gota', 0.9, 15);
       if (A.pele >= 0) { const r = U.rng('suor3'); for (let k = 0; k < 10; k++) { const lado = k % 2 ? 1 : -1, y0 = 300 + r() * 300, q = (local * 0.6 + r()) % 1, [x, y] = PC(lado * (232 + q * 70), y0 + q * 40); c.save(); c.globalAlpha = Math.sin(q * Math.PI); c.translate(x, y); c.scale(14, 14); c.fillStyle = '#59B8FF'; ICONES_ESQ.gota(c); c.restore(); } }
       // etiquetas na coluna da direita, na altura do orgao, sem encostar uma na outra
-      let yAnt = e.balanco ? 330 : 230;
+      let yAnt = e.balanco ? 330 : 178;
       const vis = itens.map((it, j) => ({ it, j, q: tj(j), p: PC(...(ORG3[it.alvo] || ORG3.estomago)) })).sort((a, b) => a.p[1] - b.p[1]);
-      vis.forEach((v) => { const y = Math.max(yAnt + 200, Math.min(1150, v.p[1])); yAnt = y; if (v.q < 0) return;
+      vis.forEach((v) => { const y = Math.max(yAnt + 252, Math.min(1150, v.p[1])); yAnt = y; if (v.q < 0) return;
         const alvoX = v.it.alvo === 'rins' ? v.p[0] + 30 : v.it.alvo === 'pele' ? PC(232, 0)[0] : v.p[0] + 26;
         etiqueta3(c, v.it.texto, 640, y, alvoX, v.p[1], U.mola(v.q, 10), v.it.fluxo === 'sai' ? '#7FD0FF' : '#FFD23F'); });
       if (e.balanco) { const q = tj(itens.length); if (q > 0) { const s = U.saida(U.clamp(q / 0.6, 0, 1)), r2 = Number(e.balanco.razao) || 1.3, L = 250;
@@ -1742,7 +1777,7 @@
       let atual = -1; fases.forEach((f, j) => { if (local >= ini(j)) atual = j; });
       if (atual >= 0) { const f = fases[atual], q = local - ini(atual), s = U.mola(q, 10);
         c.save(); c.translate(W / 2, 360); c.scale(s, s); c.font = '58px "Lilita One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-        const ls = U.linhas(c, String(f.texto || '').toUpperCase(), 900).slice(0, 2), w = Math.max(...ls.map((l) => c.measureText(l).width)) + 70, h = ls.length * 66 + 30;
+        const ls = cabe(c, f.texto, 900, 58, 2), w = Math.max(...ls.map((l) => c.measureText(l).width)) + 70, h = ls.length * 66 + 30;
         U.rr(c, -w / 2, -h / 2, w, h, 30); c.fillStyle = '#FFD23F'; c.fill(); c.fillStyle = '#111'; ls.forEach((l, k) => c.fillText(l, 0, -h / 2 + 48 + k * 66)); c.restore(); }
       if (frente >= 0) { c.save(); c.font = '46px "Lilita One", sans-serif'; c.textAlign = 'left'; c.fillStyle = '#FFB13B'; c.fillText((/^pt/i.test(spec.idioma || '') ? 'EM CHAMAS: ' : /^es/i.test(spec.idioma || '') ? 'EN LLAMAS: ' : 'ON FIRE: ') + ardendo + ' / ' + PART.length, RQ.x0, RQ.y1 + 70); c.restore(); }
     }
@@ -1813,18 +1848,18 @@
       } else if (e.tipo === 'barras' && itens.length) {
         const vmax = Math.max(...itens.map((it) => Math.abs(Number(it.valor) || 0)), 1e-9), L = W - 200;
         itens.forEach((it, j) => { const q = U.saida(U.clamp(tj(j) / 0.7, 0, 1)); if (q <= 0) return; const y = 790 - (itens.length - 1) * 140 + j * 280, x0 = 100;   /* v10: barras maiores e no meio da faixa livre (ficavam no terco de cima) */
-          fonte(74); c.textAlign = 'left'; c.fillStyle = '#FFF'; c.fillText(String(it.texto || '').toUpperCase().slice(0, 26), x0, y - 62, L * 0.62);
+          fonte(74); c.textAlign = 'left'; c.fillStyle = '#FFF'; c.fillText(String(it.texto || '').toUpperCase().slice(0, 48), x0, y - 62, L * 0.62);
           U.rr(c, x0, y, L, 116, 58); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill(); U.rr(c, x0, y, Math.max(60, L * (Math.abs(Number(it.valor) || 0) / vmax) * q), 116, 58); c.fillStyle = j === 0 ? '#FF5A3C' : '#4FA8FF'; c.fill();
           if (!e.sem_valor) { const v = (Number(it.valor) || 0) * q, fmtV = (x) => (Math.abs(x) >= 10 ? Math.round(x) : x.toFixed(1)).toString().replace('.', /^en/i.test(spec.idioma || '') ? '.' : ',') + (e.unidade ? ' ' + e.unidade : '');
             /* 17/12 (intervencao MINI, so' com spec.audio_p4 ou spec.cena2_viva): rotulo longo + unidade longa se sobrepunham
                ('AGUA HIRVIENDO' x '263 kJ por kg'); quando nao cabem lado a lado, o valor vai para dentro da barra, a direita. */
             let dentro = false;
-            if (spec.audio_p4 || spec.cena2_viva) { fonte(74); const lw = Math.min(c.measureText(String(it.texto || '').toUpperCase().slice(0, 26)).width, L * 0.62); fonte(70); dentro = lw + c.measureText(fmtV(Number(it.valor) || 0)).width + 40 > L; }
+            if (spec.audio_p4 || spec.cena2_viva) { fonte(74); const lw = Math.min(c.measureText(String(it.texto || '').toUpperCase().slice(0, 48)).width, L * 0.62); fonte(70); dentro = lw + c.measureText(fmtV(Number(it.valor) || 0)).width + 40 > L; }
             if (dentro) { fonte(60); c.textAlign = 'right'; c.fillStyle = '#FFD23F'; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.lineWidth = 10; c.strokeText(fmtV(v), x0 + L - 36, y + 60); c.fillText(fmtV(v), x0 + L - 36, y + 60); }
             else { fonte(70); c.textAlign = 'right'; c.fillStyle = '#FFD23F'; c.fillText(fmtV(v), x0 + L, y - 62); } } });
       } else if (e.tipo === 'medidor') {
         const q = U.saida(U.clamp(tj(0) / 1.0, 0, 1)), vmax = Number(e.max) || 100, v = U.clamp((Number(e.valor) || 0) / vmax, 0, 1) * q, cx = W / 2, cy = 900, R = 300;
-        fonte(72); c.fillStyle = '#FFF'; c.fillText(String(e.texto || '').toUpperCase().slice(0, 26), cx, 480, W - 100);
+        fonte(72); c.fillStyle = '#FFF'; c.fillText(String(e.texto || '').toUpperCase().slice(0, 48), cx, 480, W - 100);
         c.lineWidth = 80; c.lineCap = 'round'; c.beginPath(); c.arc(cx, cy, R, Math.PI, 2 * Math.PI); c.strokeStyle = 'rgba(255,255,255,0.12)'; c.stroke();
         const gr = c.createLinearGradient(cx - R, 0, cx + R, 0); gr.addColorStop(0, '#3DDC84'); gr.addColorStop(0.5, '#FFD23F'); gr.addColorStop(1, '#FF5A3C');
         c.beginPath(); c.arc(cx, cy, R, Math.PI, Math.PI + Math.PI * Math.max(0.001, v)); c.strokeStyle = gr; c.stroke();

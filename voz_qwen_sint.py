@@ -30,7 +30,19 @@ def _abrir(ref, tmp):
         return ref
     dst = os.path.join(tmp, re.sub(r'\W', '_', ref)[-70:])
     if not os.path.exists(dst):
-        urllib.request.urlretrieve(ref, dst)
+        import time
+        for i in range(6):   # 23/12: um tempo esgotado na rede derrubou um video inteiro
+            try:
+                with urllib.request.urlopen(ref, timeout=60) as r:
+                    b = r.read()
+                break
+            except Exception as e:
+                if i == 5:
+                    raise
+                print(f'[qwen] referencia: {e}; nova tentativa', flush=True); time.sleep(10 * (i + 1))
+        with open(dst + '.p', 'wb') as f:
+            f.write(b)
+        os.replace(dst + '.p', dst)
     return dst
 
 

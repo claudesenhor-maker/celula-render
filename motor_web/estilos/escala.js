@@ -417,12 +417,14 @@
       [/\b(luna|lua|moon)\b/i, 'p_lua'], [/merc[uú]rio|mercury/i, 'p_mercurio'], [/\bmarte\b|\bmars\b/i, 'p_marte'], [/\bsaturno\b|\bsaturn\b/i, 'p_saturno'],
       [/elefante|elephant|mamut|mammoth/i, 'elefante'], [/ballena|baleia|whale/i, 'baleia'], [/titanic|seawise|crucero|transatl|cruise ship|ocean liner/i, 'titanic'], [/boeing|\b747\b|stratolaunch|avi[oó]n de pasajeros|jumbo/i, 'b747'],
       [/everest|olympus mons|ojos del salado|popocat|\bmonte\b|\bmount\b|kilimanjaro|aconcagua/i, 'everest'], [/cristo|estatua|statue|buda|estátua/i, 'estatua'], [/\bcasa\b|\bhouse\b|\bhome\b/i, 'casa']];
-    const modeloV7PeloNome = (n) => { for (const [re, m] of PELO_NOME_V7) if (re.test(String(n || ''))) return m; return null; };
+    /* 23/12: no JS o \b trata letra com acento como separador -- 'Pan de Azucar' (com acento) casava com \bcar\b e virava carro. Compara o nome com e sem acento, sempre com a palavra inteira. */
+    const casaNome = (re, n) => { const s = String(n || '').normalize('NFC'), sa = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const m = re.exec(sa) ; if (m) return true; const m2 = re.exec(s); return !!m2 && !/[\u00c0-\u024f]/.test((s[m2.index - 1] || '') + (s[m2.index + m2[0].length] || '')); };
+    const modeloV7PeloNome = (n) => { for (const [re, m] of PELO_NOME_V7) if (casaNome(re, n)) return m; return null; };
     // v3 (13/11): o roteiro descreve o onibus em 2 caixas e o motor tem um modelo pronto bem melhor -- o NOME decide.
     const PELO_NOME = [[/autob[uú]s|\bbus(es)?\b|[oô]nibus/i, 'onibus'], [/\bpersona|\bperson\b|pessoa|humano|human\b/i, 'pessoa'],
       [/\bcoche|\bcarro|\bcar\b|\bauto\b/i, 'carro'], [/avi[oó]n|avi[aã]o|airplane|\bplane\b|jet\b/i, 'aviao'], [/\bbarco|navio|\bship\b|buque|crucero/i, 'navio'],
       [/cohete|foguete|rocket/i, 'foguete'], [/espejo|espelho|mirror|\bdisco\b|\bdisc\b|\bplato\b|\bprato\b|moneda|moeda|\bcoin\b/i, 'disco'], [/edificio|pr[eé]dio|building|rascacielos|skyscraper/i, 'predio'], [/noria|ferris|roda[- ]gigante|london eye|high roller|ain d[uú]b[aá]i|ain dubai|observation wheel|\brueda\b/i, 'roda_gigante'], [/[aá]rbol|[aá]rvore|\btree\b/i, 'arvore'], [/\bcasa\b|\bhouse\b/i, 'casa']];
-    const modeloPeloNome = (n) => { for (const [re, m] of PELO_NOME) if (re.test(String(n || ''))) return m; return null; };
+    const modeloPeloNome = (n) => { for (const [re, m] of PELO_NOME) if (casaNome(re, n)) return m; return null; };
     let _txS = null;
     const texSombra = () => { if (_txS) return _txS; const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g2 = cv.getContext('2d'), gr = g2.createRadialGradient(64, 64, 6, 64, 64, 64);
       gr.addColorStop(0, 'rgba(20,40,10,0.85)'); gr.addColorStop(0.55, 'rgba(20,40,10,0.45)'); gr.addColorStop(1, 'rgba(20,40,10,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 128, 128); _txS = new T.CanvasTexture(cv); return _txS; };
