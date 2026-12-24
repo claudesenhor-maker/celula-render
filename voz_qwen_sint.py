@@ -22,6 +22,7 @@ REVISAO = os.environ.get('QWEN_REVISAO') or 'fd4b254389122332181a7c3db7f27e918ee
 LINGUA = {'es': 'Spanish', 'pt': 'Portuguese', 'en': 'English'}
 WER_MAX = 0.12          # acima disto a leitura esta' errada: repete com sementes novas, ate' EXTRAS vezes
 EXTRAS = 2
+CURTA = 45              # letras: ate' aqui vale tentar a frase dita duas vezes
 _M = {}
 
 
@@ -138,6 +139,32 @@ def conferir(x, falado, lingua):
             'pausa_max': round(pausa, 2), 'dur_s': round(len(x) / SR, 2), 'ouvido': ' '.join(o[0] for o in ouv)}
 
 
+def erro_letras(falado, ouvido, lingua):
+    """Erro por letra, sem espacos: 'mija' ouvido como 'mi hija' conta 2 erros em 5 palavras, mas so' 2 letras em 17."""
+    ouvido = ' '.join(f for _, f in V.NV.pares(ouvido, lingua)) if ouvido.strip() else ''
+    a, b = ''.join(V._norm(w) for w in falado.split()), ''.join(V._norm(w) for w in ouvido.replace('-', ' ').split())
+    ant = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        at = [i]
+        for j, y in enumerate(b, 1):
+            at.append(min(ant[j] + 1, at[-1] + 1, ant[j - 1] + (x != y)))
+        ant = at
+    return ant[-1] / max(1, len(a))
+
+
+def metades(x, falado, lingua):
+    """Som com a frase dita duas vezes -> os dois pedacos, cortados no ponto mais silencioso entre elas."""
+    r = conferir(x, falado + ' ' + falado, lingua)
+    n = len(falado.split())
+    a, b = r['palavras'][n - 1][1], r['palavras'][n][0]
+    if r['wer'] > 0.35 or b - a < 0.08:
+        return []
+    i, j, q = int(a * SR), int(b * SR), int(0.02 * SR)
+    e = [float(np.square(x[k:k + q]).mean()) for k in range(i, max(i + 1, j - q), q)]
+    c = i + int(np.argmin(e)) * q + q // 2
+    return [x[:c], x[c:]]
+
+
 def nota(r):
     """Erro de palavra pesa mais que tudo; depois a semelhanca; pausa longa demais (o modelo se perdeu) desconta."""
     return r['sem'] - 2.0 * r['wer'] - 0.15 * max(0.0, r['pausa_max'] - 1.2)
@@ -169,7 +196,28 @@ def ler(falado, ref, lingua, tmp, texto_ref=None, tentativas=3, semente=7):
         V.log(f'  leitura {feitas}: erro {r["wer"]} semelhanca {r["sem"]} {r["wpm"]:.0f} ppm {r["dur_s"]}s')
         if melhor is None or nota(r) > nota(melhor[1]):
             melhor = (x, r)
-    if melhor[1]['wer'] > 0.35:
+    # 24/12: em frase muito curta o modelo costuma devolver som vazio ou errado; dita duas vezes seguidas ele acerta
+    dupla = 0
+    while melhor[1]['wer'] > WER_MAX and len(falado) <= CURTA and dupla < 3:
+        dupla += 1
+        torch.manual_seed(semente + 500 + 1000 * dupla)
+        w, _ = modelo().generate_voice_clone(text=falado + ' ' + falado, language=LINGUA[lingua], voice_clone_prompt=prompt, max_new_tokens=2 * limite)
+        x = np.asarray(w[0], dtype='float32')
+        _solta()
+        if len(x) < 0.4 * SR or float(np.abs(x).max()) < 0.01:
+            V.log(f'  dupla {dupla}: vazia')
+            continue
+        for y in metades(x, falado, lingua):
+            if len(y) < 0.2 * SR or float(np.abs(y).max()) < 0.01:
+                continue
+            r = conferir(y, falado, lingua)
+            r['sem'] = round(float(_timbre(y) @ alvo), 3)
+            r['tentativa'] = feitas + dupla
+            V.log(f'  dupla {dupla}: erro {r["wer"]} semelhanca {r["sem"]} {r["wpm"]:.0f} ppm {r["dur_s"]}s')
+            if nota(r) > nota(melhor[1]):
+                melhor = (y, r)
+    if melhor[1]['wer'] > 0.35 and erro_letras(falado, melhor[1].get('ouvido', ''), lingua) > 0.2:
+        V.log('  ouvido:', melhor[1].get('ouvido'))
         raise RuntimeError(f'leitura ruim mesmo apos {feitas} vezes (erro {melhor[1]["wer"]}): {falado[:60]!r}')
     return melhor
 
