@@ -71,7 +71,7 @@
       const t = new T.CanvasTexture(cv); if (T3) t.encoding = T.sRGBEncoding; return t;
     }
     // MODELOS PRONTOS, na unidade "altura (ou comprimento) = 1"
-    function pecaPronta(nome, cor) {
+    function pecaPronta(nome, cor, tamM) {
       const g = new T.Group();
       const add = (forma, c2, p, sz, giro, mat) => { const m = new T.Mesh((F[forma] || F.caixa)(), M(c2, mat)); m.position.set(...p); m.scale.set(...sz);
         if (giro) m.rotation.set(...giro.map((a) => (a * Math.PI) / 180)); g.add(m); return m; };
@@ -149,7 +149,8 @@
           add('piramide', cor || '#8A6A55', [0, 0.78, 0], [0.12, 0.36, 0.12], null, 'aco'); add('cilindro', '#C8CED4', [0, 0.98, 0], [0.008, 0.06, 0.008], null, 'aco'); break;
         case 'montanha':
           add('cone', cor || '#7C7466', [0, 0.5, 0], [2.4, 1, 2.4], null, 'pedra'); add('cone', '#8A8274', [0.9, 0.3, 0.3], [1.3, 0.6, 1.3], null, 'pedra');
-          add('cone', '#F4F7FA', [0, 0.87, 0], [0.62, 0.27, 0.62], null, 'ceramica'); add('cone', '#6E8F5E', [-0.6, 0.12, 0.5], [1.6, 0.24, 1.6], null, 'pedra'); break;
+          if (!(tamM < 3000)) add('cone', '#F4F7FA', [0, 0.87, 0], [0.62, 0.27, 0.62], null, 'ceramica');   /* 24/12: Corcovado (710 m) saia com neve */
+          add('cone', '#6E8F5E', [-0.6, 0.12, 0.5], [1.6, 0.24, 1.6], null, 'pedra'); break;
         case 'casa':
           add('caixa', cor || '#E9D8B4', [0, 0.32, 0], [0.9, 0.64, 0.7], null, 'ceramica'); add('piramide', '#A2412F', [0, 0.82, 0], [0.88, 0.38, 0.72], [0, 45, 0], 'ceramica');
           add('caixa', '#6B4226', [0, 0.17, 0.355], [0.16, 0.34, 0.02], null, 'madeira');
@@ -456,12 +457,12 @@
       const v7 = modeloV7PeloNome(it.nome), v7g = v7 ? modeloV7(v7, cor) : null;
       const pronto = v7g ? null : modeloPeloNome(it.nome);   // 14/11: o nome manda sobre o `modelo` do roteiro
       if (v7g) g = v7g;
-      else if (pronto) g = pecaPronta(pronto, cor);
+      else if (pronto) g = pecaPronta(pronto, cor, tam);
       else if (Array.isArray(it.partes) && it.partes.length) {
         g = new T.Group();
         it.partes.slice(0, 48).forEach((p) => { const m = new T.Mesh((F[p.forma] || F.caixa)(), M(corOk(p.cor, cor || '#B8C4D0'), p.material));
           m.position.set(...vet(p.pos, -5, 5, [0, 0.5, 0])); m.scale.set(...vet(p.tam, 0.001, 5, [1, 1, 1])); m.rotation.set(...vet(p.giro, -360, 360, [0, 0, 0]).map((a) => (a * Math.PI) / 180)); g.add(m); });
-      } else g = pecaPronta(String(it.modelo || 'cilindro'), cor);
+      } else g = pecaPronta(String(it.modelo || 'cilindro'), cor, tam);
       if (!v7g && !pronto && Array.isArray(it.partes) && it.partes.length) g.traverse((m) => { if (m.isMesh && m.geometry) { const ln = new T.LineSegments(new T.EdgesGeometry(m.geometry, 32), new T.LineBasicMaterial({ color: '#1B1B1B', transparent: true, opacity: 0.45 })); m.add(ln); } });
       // normaliza: a MAIOR dimensao vira `tamanho_m` (a baleia mede 30 m de
       // comprimento, nao de altura; a torre, 330 m de altura)
