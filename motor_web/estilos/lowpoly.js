@@ -893,7 +893,7 @@
       const globo = cen === 'planeta' || cen === 'espaco';
       // hora: a do roteiro, senao a que a acao pede
       const horaPad = { noite_eterna: 'dia', amanhece: 'noite', aurora: 'noite', esquenta: 'quente', estiagem: 'quente', sol_cresce: 'quente', congela: 'frio', chove: 'tempestade', vento: 'tempestade', sem_ar: 'cinza', incendio: 'entardecer', erupcao: 'entardecer' }[acao];
-      const hora = globo ? 'espaco' : (cn.hora && CEU[cn.hora] ? cn.hora : horaPad || 'dia');
+      const hora = globo ? 'espaco' : (MINI_FIX && acao === 'chove' && cn.hora !== 'noite' ? 'tempestade' : cn.hora && CEU[cn.hora] ? cn.hora : horaPad || 'dia');   /* 23/12: chuva de dia com ceu azul nao se via */
       sc.background = texturaGradiente(CEU[hora]);
       const o = { sc, cen, acao, globo, hora, gente: [], extras: [], arvores: [], predios: [], carros: [], nuvens: [], peixes: [], fx: {} };
       const hemi = new T.HemisphereLight('#ffffff', '#5a6078', hora === 'noite' ? 0.35 : 0.62); sc.add(hemi); o.hemi = hemi;
