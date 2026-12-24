@@ -138,7 +138,7 @@
     const un = spec.unidade || {};
     const icone = String(un.icone || 'formiga').toLowerCase();
     const base = { nome: String(un.rotulo || un.nome || 'ANT'), tamanho_m: Number(un.tamanho_m) || 0.005,
-      tipo: normTipo(ICONE_TIPO[icone] || un.tipo || icone), cor: un.cor, mascote: true };
+      tipo: tipoDe(un.nome || un.rotulo, ICONE_TIPO[icone] || un.tipo || icone), cor: un.cor, mascote: true };   /* 23/12: a unidade tambem usa o desenho proprio (abelha saia como formiga) */
     const out = [base];
     for (const it of (Array.isArray(spec.itens) ? spec.itens : [])) {
       const s = Number(it && it.tamanho_m);
@@ -865,6 +865,17 @@
         c.beginPath(); c.moveTo(X - r * 0.35, Y - r * 0.8); c.lineTo(X - r * 0.55, Y - r * 1.35); c.moveTo(X + r * 0.35, Y - r * 0.8); c.lineTo(X + r * 0.55, Y - r * 1.35); c.stroke();
         c.fillStyle = base; circulo(X, Y, r); c.fill(); c.lineWidth = Math.max(1, r * 0.08); c.stroke();
         carinha(X, Y + r * 0.05, r * 0.85, ex, t);
+      } else if (tipo === 'abelha') {
+        const base = COR_PROPRIA.abelha;
+        c.fillStyle = 'rgba(232,244,255,0.92)'; c.strokeStyle = '#5A4A1A'; c.lineWidth = Math.max(1, r * 0.08);
+        for (const l of [-1, 1]) { c.beginPath(); c.ellipse(X + l * r * 0.95, Y - r * 0.45, r * 0.55, r * 0.34, l * -0.5, 0, TAU); c.fill(); c.stroke(); }
+        c.fillStyle = base; circulo(X, Y, r); c.fill();
+        c.save(); circulo(X, Y, r); c.clip(); c.fillStyle = '#2A2118'; c.fillRect(X - r, Y - r * 0.98, r * 2, r * 0.3); c.fillRect(X - r, Y + r * 0.62, r * 2, r * 0.26); c.restore();
+        circulo(X, Y, r); c.stroke();
+        carinha(X, Y + r * 0.05, r * 0.8, ex, t);
+      } else if (COR_PROPRIA[tipo]) {
+        c.fillStyle = COR_PROPRIA[tipo]; c.strokeStyle = tom(COR_PROPRIA[tipo], -0.5); c.lineWidth = Math.max(1, r * 0.08);
+        circulo(X, Y, r); c.fill(); c.stroke(); carinha(X, Y + r * 0.05, r * 0.8, ex, t);
       } else if (tipo === 'pessoa') {
         c.fillStyle = '#E9B48A'; circulo(X, Y, r); c.fill();
         c.fillStyle = '#3B2416'; c.beginPath(); c.arc(X, Y - r * 0.05, r * 1.04, Math.PI * 1.05, Math.PI * 1.95); c.fill();
