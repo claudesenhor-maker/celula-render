@@ -393,6 +393,27 @@
             add('esfera', pedra, [l * 0.355, 0.735, 0], [0.05, 0.04, 0.03], null, 'pedra'); });
           add('cilindro', pedra, [0, 0.775, 0], [0.04, 0.04, 0.04], null, 'pedra'); add('esfera', pedra, [0, 0.83, 0], [0.075, 0.09, 0.075], null, 'pedra');
           add('esfera', so, [0, 0.845, -0.012], [0.085, 0.085, 0.08], null, 'pedra'); add('esfera', so, [0, 0.8, 0.022], [0.05, 0.05, 0.03], null, 'pedra'); break; }
+        case 'estatua_libertad': case 'estatua_espada': case 'estatua_pie': {   // 23/12: toda estatua saia como o Cristo ou como o boneco de camisa azul
+          const pedra = cor || '#CFC9BB', so = '#A9A294', lib = nome === 'estatua_libertad', esp = nome === 'estatua_espada';
+          const k = lib ? 0.8 : esp ? 0.7 : 1, b0 = lib ? 0.3 : 0.14, py = (y) => b0 + (y - 0.14) * (lib ? 0.62 : esp ? 0.72 : 1), e = lib ? 0.72 : esp ? 0.8 : 1;   // altura total = 1 contando o braco erguido
+          if (lib) { add('caixa', '#9C9484', [0, 0.04, 0], [0.34, 0.08, 0.34], null, 'pedra'); add('caixa', '#B9AF9C', [0, 0.18, 0], [0.2, 0.22, 0.2], null, 'pedra'); add('caixa', '#A89F8D', [0, 0.29, 0], [0.24, 0.02, 0.24], null, 'pedra'); }
+          else { add('caixa', '#9F9889', [0, 0.05, 0], [0.3, 0.1, 0.3], null, 'pedra'); add('caixa', '#B8B0A0', [0, 0.12, 0], [0.24, 0.04, 0.24], null, 'pedra'); }
+          add('cone', pedra, [0, py(0.42), 0], [0.27 * e, 0.62 * e, 0.22 * e], null, 'pedra'); add('cilindro', pedra, [0, py(0.42), 0], [0.17 * e, 0.56 * e, 0.14 * e], null, 'pedra');
+          for (let q = 0; q < 7; q++) add('caixa', so, [(-0.066 + q * 0.022) * e, py(0.36), (0.085 - Math.abs(q - 3) * 0.006) * e], [0.007 * e, 0.36 * e, 0.014 * e], [0, 0, (q - 3) * 2], 'pedra');
+          add('esfera', pedra, [0, py(0.72), 0], [0.23 * e, 0.16 * e, 0.15 * e], null, 'pedra');
+          add('cilindro', pedra, [0, py(0.8), 0], [0.05 * e, 0.07 * e, 0.05 * e], null, 'pedra'); add('esfera', pedra, [0, py(0.88), 0], [0.105 * e, 0.13 * e, 0.105 * e], null, 'pedra');
+          add('esfera', so, [0, py(0.905), -0.016 * e], [0.12 * e, 0.12 * e, 0.11 * e], null, 'pedra');
+          if (lib || esp) {
+            add('cilindro', pedra, [0.115 * e, py(0.84), 0], [0.05 * e, 0.24 * e, 0.05 * e], [0, 0, -14], 'pedra');
+            if (lib) { add('cilindro', '#C9A227', [0.15 * e, py(1.0), 0], [0.035 * e, 0.09 * e, 0.035 * e], null, 'metal'); add('esfera', '#FFB52E', [0.15 * e, 0.965, 0], [0.05, 0.07, 0.05]);
+              for (let q = -3; q <= 3; q++) add('cone', pedra, [q * 0.016 * e, py(0.965) - Math.abs(q) * 0.004, 0.01], [0.012 * e, 0.075 * e, 0.012 * e], [0, 0, -q * 16], 'pedra');
+              add('caixa', so, [-0.105 * e, py(0.62), 0.06 * e], [0.07 * e, 0.12 * e, 0.025 * e], [0, 0, 10], 'pedra'); add('cilindro', pedra, [-0.115 * e, py(0.66), 0.02 * e], [0.05 * e, 0.18 * e, 0.05 * e], [0, 0, -8], 'pedra'); }
+            else { add('caixa', '#D6DADF', [0.165 * e, 0.88, 0], [0.018, 0.24, 0.008], [0, 0, -8], 'metal'); add('caixa', so, [0.148 * e, 0.765, 0], [0.06, 0.012, 0.016], [0, 0, -8], 'metal'); add('cilindro', pedra, [-0.16 * e, py(0.74), 0], [0.05 * e, 0.22 * e, 0.05 * e], [0, 0, 70], 'pedra'); }
+          } else {
+            [-1, 1].forEach((l) => { add('cilindro', pedra, [l * 0.115, py(0.62), 0.01], [0.055, 0.24, 0.06], [0, 0, l * 9], 'pedra'); add('cilindro', so, [l * 0.07, py(0.5), 0.075], [0.04, 0.12, 0.04], [40, 0, l * -48], 'pedra'); });
+            add('esfera', pedra, [0, py(0.505), 0.1], [0.07, 0.06, 0.05], null, 'pedra');
+          }
+          break; }
         case 'elefante': {   // v9: altura = 1; corpo, cabeca, tromba em gomos, orelhas, presas, 4 patas com unhas, rabo, olhos
           const cz = cor || '#8E8E93', esc = '#77777C', cl = '#A2A2A8';
           add('esfera', cz, [0, 0.6, 0], [0.98, 0.62, 0.6]); add('esfera', cz, [-0.3, 0.56, 0], [0.5, 0.56, 0.56]); add('esfera', cl, [0.05, 0.42, 0], [0.7, 0.3, 0.5]);
@@ -416,7 +437,8 @@
       [/\b(tierra|terra|earth|planeta tierra)\b/i, 'p_terra'], [/\b(sol|sun|el sol)\b/i, 'p_sol'], [/j[uú]piter/i, 'p_jupiter'], [/netuno|neptuno|neptune/i, 'p_netuno'],
       [/\b(luna|lua|moon)\b/i, 'p_lua'], [/merc[uú]rio|mercury/i, 'p_mercurio'], [/\bmarte\b|\bmars\b/i, 'p_marte'], [/\bsaturno\b|\bsaturn\b/i, 'p_saturno'],
       [/elefante|elephant|mamut|mammoth/i, 'elefante'], [/ballena|baleia|whale/i, 'baleia'], [/titanic|seawise|crucero|transatl|cruise ship|ocean liner/i, 'titanic'], [/boeing|\b747\b|stratolaunch|avi[oó]n de pasajeros|jumbo/i, 'b747'],
-      [/everest|olympus mons|ojos del salado|popocat|\bmonte\b|\bmount\b|kilimanjaro|aconcagua/i, 'everest'], [/cristo|estatua|statue|buda|estátua/i, 'estatua'], [/\bcasa\b|\bhouse\b|\bhome\b/i, 'casa']];
+      [/everest|olympus mons|ojos del salado|popocat|\bmonte\b|\bmount\b|kilimanjaro|aconcagua/i, 'everest'], [/(estatua|statue|est[aá]tua) (de la|of|da) (libertad|liberty|liberdade)/i, 'estatua_libertad'], [/madre patria|motherland|m[aã]e p[aá]tria/i, 'estatua_espada'], [/cristo/i, 'estatua'],
+      [/\bvirgen\b|\bvirgem\b|\bvirgin\b|\bbuda\b|buddha|guan ?yin|estatua|statue|est[aá]tua|\bcoloso\b|colossus|moai|ushiku/i, 'estatua_pie'], [/\bcasa\b|\bhouse\b|\bhome\b/i, 'casa']];
     /* 23/12: no JS o \b trata letra com acento como separador -- 'Pan de Azucar' (com acento) casava com \bcar\b e virava carro. Compara o nome com e sem acento, sempre com a palavra inteira. */
     const casaNome = (re, n) => { const s = String(n || '').normalize('NFC'), sa = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const m = re.exec(sa) ; if (m) return true; const m2 = re.exec(s); return !!m2 && !/[\u00c0-\u024f]/.test((s[m2.index - 1] || '') + (s[m2.index + m2[0].length] || '')); };
     const modeloV7PeloNome = (n) => { for (const [re, m] of PELO_NOME_V7) if (casaNome(re, n)) return m; return null; };
