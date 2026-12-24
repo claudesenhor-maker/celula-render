@@ -86,16 +86,17 @@
      formiga, tijolo e xicara como pedra, girafa como arvore, hidrante e Estatua da Liberdade como torre. */
   const POR_NOME = [[/honey ?bee|bumble ?bee|\bbee\b|abeja|abelha/i, 'abelha'], [/\bbrick\b|ladrillo|tijolo/i, 'tijolo'], [/giraffe|jirafa|girafa/i, 'girafa'],
     [/hydrant|hidrante/i, 'hidrante'], [/statue of liberty|estatua de la libertad/i, 'liberdade'], [/\b(coffee|tea) ?(cup|mug)|\bmug\b|\btaza\b/i, 'xicara'],
-    [/\bwhale\b|ballena/i, 'baleia'], [/\bhand\b|\bmano\b/i, 'mao'], [/bowling ball|bola de boliche/i, 'boliche'], [/\bdoor\b|\bpuerta\b/i, 'porta'],
+    [/\bwhale\b|ballena/i, 'baleia'], [/\bhand\b|\bmano\b/i, 'mao'], [/bowling ball|bola de boliche/i, 'boliche'],
+    [/soccer ball|\bbalon(es)?\b(?! de (basquet|baloncesto|rugby|voley))|pelota de futbol|bola de futebol/i, 'balon'], [/salto (del )?angel|angel falls|waterfall|cascada|catarata|cachoeira/i, 'cachoeira'], [/\bdoor\b|\bpuerta\b/i, 'porta'],
     [/eiffel/i, 'eiffel'], [/grain of (salt|sugar)|salt grain|grano de (sal|azucar)/i, 'cubo']];
   function tipoDe(nome, tipo) {
     const n = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), a = POR_NOME.find(([re]) => re.test(n));
     return a ? a[1] : normTipo(tipo);
   }
   const PROPRIOS = { abelha: [1, 0.66], tijolo: [1, 0.42], girafa: [0.52, 1], hidrante: [0.52, 1], liberdade: [0.34, 1], xicara: [1, 0.86], baleia: [1, 0.34],
-    mao: [0.62, 1], boliche: [1, 1], porta: [0.46, 1], eiffel: [0.44, 1], cubo: [0.92, 0.92] };
-  const COR_PROPRIA = { abelha: '#F6B81C', tijolo: '#B5482E', girafa: '#F0BE5A', hidrante: '#D8322C', liberdade: '#CDBE9C', xicara: '#F4F6FB', baleia: '#4E7FA8', mao: '#E9B48A', boliche: '#3B2A86', porta: '#A9683A', eiffel: '#8A6240', cubo: '#EEF4FC' };
-  const CHAO = { abelha: 1, tijolo: 1, girafa: 1, hidrante: 1, liberdade: 1, xicara: 1, baleia: 1, mao: 1, boliche: 1, porta: 1, eiffel: 1, cubo: 1, inseto: 1, formiga: 1, pessoa: 1, voce: 1, predio: 1, torre: 1, montanha: 1, arvore: 1, pedra: 1, animal: 1, veiculo: 1 };
+    mao: [0.62, 1], boliche: [1, 1], balon: [1, 1], cachoeira: [0.95, 1], porta: [0.46, 1], eiffel: [0.44, 1], cubo: [0.92, 0.92] };
+  const COR_PROPRIA = { abelha: '#F6B81C', tijolo: '#B5482E', girafa: '#F0BE5A', hidrante: '#D8322C', liberdade: '#CDBE9C', xicara: '#F4F6FB', baleia: '#4E7FA8', mao: '#E9B48A', boliche: '#3B2A86', balon: '#F7F8FB', cachoeira: '#7A6A55', porta: '#A9683A', eiffel: '#8A6240', cubo: '#EEF4FC' };
+  const CHAO = { abelha: 1, tijolo: 1, girafa: 1, hidrante: 1, liberdade: 1, xicara: 1, baleia: 1, mao: 1, boliche: 1, balon: 1, cachoeira: 1, porta: 1, eiffel: 1, cubo: 1, inseto: 1, formiga: 1, pessoa: 1, voce: 1, predio: 1, torre: 1, montanha: 1, arvore: 1, pedra: 1, animal: 1, veiculo: 1 };
   const ICONE_TIPO = { formiga: 'inseto', inseto: 'inseto', terra: 'terra', sol: 'estrela', voce: 'pessoa', pessoa: 'pessoa',
     lua: 'lua', pedra: 'pedra', planeta: 'planeta', estrela: 'estrela', bola: 'objeto' };
   function normTipo(t) {
@@ -651,6 +652,22 @@
           for (const [x, y] of [[-0.3, 0.84], [-0.14, 0.96], [0.02, 1], [0.18, 0.93]]) cx(x - 0.075, 0.42, x + 0.075, y, 0.075, b, L);
           cx(-0.385, 0.12, 0.27, 0.56, 0.14, b, L); cx(-0.36, 0.44, 0.245, 0.6, 0.02, b); lin([[-0.24, 0.42], [0.02, 0.36], [0.16, 0.42]], '#C98D62', 0.022); lin([[-0.26, 0.32], [-0.02, 0.28]], '#C98D62', 0.022); break; }
         case 'boliche': { const L = '#120C2A'; eli(0, 0.5, 0.5, 0.5, '#3B2A86', L); eli(-0.18, 0.72, 0.14, 0.09, 'rgba(255,255,255,0.35)', null, -0.6); eli(0.08, 0.72, 0.045, 0.05, L); eli(0.22, 0.68, 0.045, 0.05, L); eli(0.14, 0.56, 0.052, 0.058, L); break; }
+        case 'balon': {   // 24/12: a bola de futebol saia como esfera cinza com carinha
+          const L = '#1B1D26', pent = (x, y, r, g) => pol([0, 1, 2, 3, 4].map((k) => [x + r * Math.sin(g + k * TAU / 5), y + r * Math.cos(g + k * TAU / 5)]), L);
+          eli(0, 0.5, 0.5, 0.5, '#F7F8FB', L); c.save(); c.beginPath(); c.ellipse(px(0), py(0.5), 0.5 * w, 0.5 * h, 0, 0, TAU); c.clip();
+          pent(0, 0.5, 0.16, 0);
+          for (let k = 0; k < 5; k++) { const a = k * TAU / 5, m1 = a + TAU / 10, q = (r, g) => [r * Math.sin(g), 0.5 + r * Math.cos(g)];
+            lin([q(0.16, a), q(0.3, a)], L, 0.02); lin([q(0.3, a), q(0.36, m1), q(0.3, a + TAU / 5)], L, 0.02); lin([q(0.36, m1), q(0.5, m1)], L, 0.02); pent(...q(0.44, a), 0.13, a + Math.PI); }
+          eli(0.3, 0.2, 0.42, 0.36, 'rgba(20,30,60,0.10)'); c.restore(); lw(); eli(0, 0.5, 0.5, 0.5, 'rgba(0,0,0,0)', L); break; }
+        case 'cachoeira': {   // 24/12: o Salto Angel saia como montanha com neve
+          const L = '#3E3326', b = '#8A7458', e = '#6E5B43', v = '#4E8A45';
+          pol([[-0.5, 0], [-0.46, 0.86], [-0.38, 0.95], [-0.2, 0.94], [-0.1, 0.97], [0.12, 0.96], [0.24, 0.93], [0.4, 0.95], [0.47, 0.84], [0.5, 0]], b, L);
+          for (const [x, y0, y1] of [[-0.36, 0.2, 0.84], [-0.24, 0.1, 0.7], [0.2, 0.16, 0.86], [0.33, 0.1, 0.74], [0.42, 0.3, 0.8]]) lin([[x, y0], [x + 0.015, (y0 + y1) / 2], [x - 0.01, y1]], e, 0.02);
+          lw(); pol([[-0.46, 0.86], [-0.38, 0.95], [-0.2, 0.94], [-0.1, 0.97], [0.12, 0.96], [0.24, 0.93], [0.4, 0.95], [0.47, 0.84], [0.36, 0.89], [0.2, 0.87], [0.05, 0.91], [-0.12, 0.9], [-0.28, 0.88]], v, L);
+          pol([[-0.05, 0.95], [0.05, 0.95], [0.065, 0.5], [0.1, 0.05], [-0.1, 0.05], [-0.06, 0.5]], '#DCEFFF');
+          for (let k = 0; k < 7; k++) { const y = 0.92 - ((t * 0.5 + k / 7) % 1) * 0.84, x = -0.035 + (k % 3) * 0.032; lin([[x, y], [x, Math.max(0.05, y - 0.07)]], '#FFFFFF', 0.014); }
+          for (const [x, r] of [[-0.12, 0.07], [0, 0.09], [0.12, 0.07]]) eli(x, 0.05, r, 0.045 + 0.006 * Math.sin(t * 5 + x * 20), 'rgba(255,255,255,0.85)');
+          for (const x of [-0.44, -0.34, -0.25, 0.24, 0.33, 0.43]) eli(x, 0.03, 0.065, 0.045, v, '#2E5A2A'); break; }
         case 'porta': { const b = '#A9683A', L = '#4E2C14'; cx(-0.5, 0, 0.5, 1, 0.02, '#F2EADB', L); cx(-0.42, 0, 0.42, 0.96, 0.01, b, L); for (const [y0, y1] of [[0.08, 0.42], [0.52, 0.88]]) for (const [x0, x1] of [[-0.33, -0.04], [0.04, 0.33]]) cx(x0, y0, x1, y1, 0.02, '#8E5329', L); eli(0.34, 0.47, 0.045, 0.02, '#F2C53D', L); break; }
         case 'eiffel': {
           const b = '#8A6240', L = '#4B3019', lar = (y) => 0.5 * Math.pow(1 - y, 2.1) + 0.012, N = 22;
@@ -731,9 +748,11 @@
         c.fillStyle = base; c.strokeStyle = tom(base, -0.5); c.lineWidth = Math.max(1, 0.006 * h);
         c.beginPath(); c.moveTo(X - w / 2, Yb); c.lineTo(X, Yb - h); c.lineTo(X + w / 2, Yb); c.closePath(); c.fill(); c.stroke();
         c.fillStyle = tom(base, -0.3); c.beginPath(); c.moveTo(X, Yb - h); c.lineTo(X + w / 2, Yb); c.lineTo(X + w * 0.08, Yb); c.closePath(); c.fill();
+        if (o.tamanho_m >= 3000) {   /* neve so' em montanha alta */
         c.fillStyle = '#F5F8FF';
         c.beginPath(); c.moveTo(X, Yb - h); c.lineTo(X - w * 0.12, Yb - h * 0.76); c.lineTo(X - w * 0.05, Yb - h * 0.8); c.lineTo(X, Yb - h * 0.73);
         c.lineTo(X + w * 0.05, Yb - h * 0.8); c.lineTo(X + w * 0.12, Yb - h * 0.76); c.closePath(); c.fill();
+        }
       } else if (tipo === 'arvore') {
         /* sequoia: tronco largo avermelhado e copa em tufos empilhados (r2) */
         const folha = hex(o.cor, '#3FA34D'), lw = Math.max(1, 0.005 * h);
@@ -873,6 +892,11 @@
         c.save(); circulo(X, Y, r); c.clip(); c.fillStyle = '#2A2118'; c.fillRect(X - r, Y - r * 0.98, r * 2, r * 0.3); c.fillRect(X - r, Y + r * 0.62, r * 2, r * 0.26); c.restore();
         circulo(X, Y, r); c.stroke();
         carinha(X, Y + r * 0.05, r * 0.8, ex, t);
+      } else if (tipo === 'balon') {
+        c.fillStyle = COR_PROPRIA.balon; c.strokeStyle = '#1B1D26'; c.lineWidth = Math.max(1, r * 0.08); circulo(X, Y, r); c.fill();
+        c.save(); circulo(X, Y, r); c.clip(); c.fillStyle = '#1B1D26';
+        for (let k = 0; k < 5; k++) { const a = k * TAU / 5; circulo(X + r * 1.0 * Math.sin(a), Y - r * 1.0 * Math.cos(a), r * 0.3); c.fill(); } c.restore();
+        circulo(X, Y, r); c.stroke(); carinha(X, Y + r * 0.05, r * 0.72, ex, t);
       } else if (COR_PROPRIA[tipo]) {
         c.fillStyle = COR_PROPRIA[tipo]; c.strokeStyle = tom(COR_PROPRIA[tipo], -0.5); c.lineWidth = Math.max(1, r * 0.08);
         circulo(X, Y, r); c.fill(); c.stroke(); carinha(X, Y + r * 0.05, r * 0.8, ex, t);
