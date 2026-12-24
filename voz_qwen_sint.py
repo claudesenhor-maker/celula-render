@@ -9,7 +9,7 @@ Uma gravacao de referencia por voz serve para sempre. Cada trecho e' lido `tenta
 fica a leitura com menos erro de palavra e mais parecida com a referencia. `ref_texto` (o que a referencia diz) melhora
 muito a copia; sem ele, procura <ref sem extensao>.txt.
 """
-import json, os, re, subprocess, sys, tempfile, time, urllib.request
+import ctypes, gc, json, os, re, subprocess, sys, tempfile, time, urllib.request
 
 import numpy as np
 
@@ -58,6 +58,24 @@ def _wav(ref, tmp):
     return dst
 
 
+def _reserva():
+    """fp32 passa de 13 GB numa maquina de 16: sem folga o GitHub derruba o render. Cria 8 GB de memoria em disco (so' no Actions)."""
+    if os.environ.get('GITHUB_ACTIONS') != 'true' or os.path.exists('/voz_swap'):
+        return
+    r = subprocess.run('sudo -n sh -c "fallocate -l 8G /voz_swap && chmod 600 /voz_swap && mkswap /voz_swap && swapon /voz_swap"',
+                       shell=True, capture_output=True, text=True)
+    print('[qwen] reserva de memoria: ' + ('8 GB' if r.returncode == 0 else 'nao deu: ' + r.stderr.strip()[-120:]), flush=True)
+
+
+def _solta():
+    """devolve ao sistema a memoria que sobrou da leitura (sem isto cresce ~1 GB por leitura)."""
+    gc.collect()
+    try:
+        ctypes.CDLL('libc.so.6').malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
+
+
 def _formato(info=None):
     """bf16 so' em processador que tem a instrucao; nos outros ele e' emulado e uma leitura de 8 s levou 50 min (23/12)."""
     if info is None:
@@ -79,7 +97,10 @@ def modelo():
         from qwen_tts import Qwen3TTSModel
         torch.set_num_threads(int(os.environ.get('CLONE_THREADS') or os.cpu_count() or 2))
         dt = {'bf16': torch.bfloat16, 'fp32': torch.float32}[os.environ.get('QWEN_DTYPE') or _formato()]
+        if dt == torch.float32:
+            _reserva()
         _M['tts'] = Qwen3TTSModel.from_pretrained(snapshot_download(MODELO, revision=REVISAO), device_map='cpu', dtype=dt)
+        _solta()
     return _M['tts']
 
 
@@ -133,6 +154,7 @@ def ler(falado, ref, lingua, tmp, texto_ref=None, tentativas=3, semente=7):
         w, sr = modelo().generate_voice_clone(text=falado, language=LINGUA[lingua], voice_clone_prompt=prompt, max_new_tokens=limite)
         feitas += 1
         x = np.asarray(w[0], dtype='float32')
+        _solta()
         if sr != SR:
             raise RuntimeError(f'taxa inesperada {sr}')
         if len(x) < 0.2 * SR or float(np.abs(x).max()) < 0.01:
