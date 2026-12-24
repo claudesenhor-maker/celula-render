@@ -652,14 +652,14 @@
           for (const [x, y] of [[-0.3, 0.84], [-0.14, 0.96], [0.02, 1], [0.18, 0.93]]) cx(x - 0.075, 0.42, x + 0.075, y, 0.075, b, L);
           cx(-0.385, 0.12, 0.27, 0.56, 0.14, b, L); cx(-0.36, 0.44, 0.245, 0.6, 0.02, b); lin([[-0.24, 0.42], [0.02, 0.36], [0.16, 0.42]], '#C98D62', 0.022); lin([[-0.26, 0.32], [-0.02, 0.28]], '#C98D62', 0.022); break; }
         case 'boliche': { const L = '#120C2A'; eli(0, 0.5, 0.5, 0.5, '#3B2A86', L); eli(-0.18, 0.72, 0.14, 0.09, 'rgba(255,255,255,0.35)', null, -0.6); eli(0.08, 0.72, 0.045, 0.05, L); eli(0.22, 0.68, 0.045, 0.05, L); eli(0.14, 0.56, 0.052, 0.058, L); break; }
-        case 'balon': {   // 24/12: a bola de futebol saia como esfera cinza com carinha
+        case 'balon': {   /* 24/12: a bola de futebol saia como esfera cinza com carinha */
           const L = '#1B1D26', pent = (x, y, r, g) => pol([0, 1, 2, 3, 4].map((k) => [x + r * Math.sin(g + k * TAU / 5), y + r * Math.cos(g + k * TAU / 5)]), L);
           eli(0, 0.5, 0.5, 0.5, '#F7F8FB', L); c.save(); c.beginPath(); c.ellipse(px(0), py(0.5), 0.5 * w, 0.5 * h, 0, 0, TAU); c.clip();
           pent(0, 0.5, 0.16, 0);
           for (let k = 0; k < 5; k++) { const a = k * TAU / 5, m1 = a + TAU / 10, q = (r, g) => [r * Math.sin(g), 0.5 + r * Math.cos(g)];
             lin([q(0.16, a), q(0.3, a)], L, 0.02); lin([q(0.3, a), q(0.36, m1), q(0.3, a + TAU / 5)], L, 0.02); lin([q(0.36, m1), q(0.5, m1)], L, 0.02); pent(...q(0.44, a), 0.13, a + Math.PI); }
           eli(0.3, 0.2, 0.42, 0.36, 'rgba(20,30,60,0.10)'); c.restore(); lw(); eli(0, 0.5, 0.5, 0.5, 'rgba(0,0,0,0)', L); break; }
-        case 'cachoeira': {   // 24/12: o Salto Angel saia como montanha com neve
+        case 'cachoeira': {   /* 24/12: o Salto Angel saia como montanha com neve */
           const L = '#3E3326', b = '#8A7458', e = '#6E5B43', v = '#4E8A45';
           pol([[-0.5, 0], [-0.46, 0.86], [-0.38, 0.95], [-0.2, 0.94], [-0.1, 0.97], [0.12, 0.96], [0.24, 0.93], [0.4, 0.95], [0.47, 0.84], [0.5, 0]], b, L);
           for (const [x, y0, y1] of [[-0.36, 0.2, 0.84], [-0.24, 0.1, 0.7], [0.2, 0.16, 0.86], [0.33, 0.1, 0.74], [0.42, 0.3, 0.8]]) lin([[x, y0], [x + 0.015, (y0 + y1) / 2], [x - 0.01, y1]], e, 0.02);
