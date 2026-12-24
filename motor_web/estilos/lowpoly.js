@@ -1892,10 +1892,21 @@
       if (o && o.esqInset && (!viva || o.insetOk)) quadrinho(local);
       return true;
     }
+    // 23/12: titulo de 3 linhas cobria o cartao do numero; nesse caso o numero espera o cartaz sair
+    let tituloLongoV = null;
+    function tituloLongo() {
+      if (tituloLongoV === null) {
+        c.save(); c.font = '84px "Lilita One", sans-serif';
+        const tit = String(spec.titulo || '').replace(/\s+/g, ' ').trim();
+        tituloLongoV = !!tit && U.textoAjustado(c, tit, U.areaSegura(spec).w - 100, 280, 32).linhas.length > 2;
+        c.restore();
+      }
+      return tituloLongoV;
+    }
     // O CARTAO DO NUMERO: conta de 0 ate o valor em 0,7 s, com mola na entrada.
     function cartaoNumero(cn, t) {
       const txt = cn.hudV2; if (!txt) return;
-      const local = t - cn.ini, ent = U.mola(local - 0.25, 10); if (local < 0.25) return;
+      const local = t - (cn.ini < 3.3 && tituloLongo() ? 3.3 : cn.ini), ent = U.mola(local - 0.25, 10); if (local < 0.25) return;
       let mostra = txt; const m = txt.match(/^(-?)([\d,.]*\d)(.*)$/);
       if (m) { const alvo = parseFloat(m[2].replace(/,/g, '')); const dec = (m[2].split('.')[1] || '').length; const q = U.saida(U.clamp((local - 0.25) / 0.7, 0, 1)); let v = (alvo * q).toFixed(dec); if (m[2].indexOf(',') >= 0) v = Number(v).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }); mostra = m[1] + v + m[3]; }
       const y = cn.ini < 3.2 ? 520 : 330; // na cena 1 o cartaz do titulo ocupa o alto
