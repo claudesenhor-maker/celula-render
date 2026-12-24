@@ -868,7 +868,7 @@
       } else if (tipo === 'abelha') {
         const base = COR_PROPRIA.abelha;
         c.fillStyle = 'rgba(232,244,255,0.92)'; c.strokeStyle = '#5A4A1A'; c.lineWidth = Math.max(1, r * 0.08);
-        for (const l of [-1, 1]) { c.beginPath(); c.ellipse(X + l * r * 0.95, Y - r * 0.45, r * 0.55, r * 0.34, l * -0.5, 0, TAU); c.fill(); c.stroke(); }
+        for (const l of [-1, 1]) { c.beginPath(); c.ellipse(X + l * r * 0.5, Y - r * 0.98, r * 0.44, r * 0.3, l * -0.7, 0, TAU); c.fill(); c.stroke(); }
         c.fillStyle = base; circulo(X, Y, r); c.fill();
         c.save(); circulo(X, Y, r); c.clip(); c.fillStyle = '#2A2118'; c.fillRect(X - r, Y - r * 0.98, r * 2, r * 0.3); c.fillRect(X - r, Y + r * 0.62, r * 2, r * 0.26); c.restore();
         circulo(X, Y, r); c.stroke();
