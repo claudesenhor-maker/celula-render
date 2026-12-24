@@ -1038,7 +1038,8 @@
       }
       if (acao === 'aurora') { o.auroras = []; for (let k = 0; k < 3; k++) { const pl = new T.Mesh(new T.PlaneGeometry(26, 3.2, 24, 1), new T.MeshBasicMaterial({ color: ['#4CFFB0', '#5CC8FF', '#B07CFF'][k], transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending })); pl.position.set(0, 13 + k * 1.2, -14 - k * 2); pl.userData.base = pl.geometry.attributes.position.array.slice(); sc.add(pl); o.auroras.push(pl); } }
       if (acao === 'lua_perto' && !globo) { const lu = new T.Mesh(new T.IcosahedronGeometry(3.2, 2), M('#CFCAC0')); lu.position.set(-5, 16, -26); sc.add(lu); o.luaGrande = lu; }
-      if (!globo && (acao === 'compara' || acao === 'cresce' || acao === 'encolhe')) {
+      const semAltura = MINI_FIX && acao === 'compara' && !/\b(metros?|cent[ií]metros?|cm|altura|alt[oa]s?|estatura|grandes?|tama[nñ]o|mide)\b/i.test(String(cn.texto || ''));   /* 23/12: comparar decibeis punha uma regua de altura no quarto */
+      if (!globo && !semAltura && (acao === 'compara' || acao === 'cresce' || acao === 'encolhe')) {
         // a regua de altura ao lado de quem cresce: a escala precisa de referencia
         const regua = new T.Group(); for (let k = 0; k < 10; k++) { const s = new T.Mesh(caixaGeo(0.18, 0.5, 0.18), M(k % 2 ? '#1B1B1B' : '#FFD23F')); s.position.y = 0.25 + k * 0.5; regua.add(s); }
         regua.position.set(1.6, 0, 1.4); sc.add(regua); o.regua = regua;
