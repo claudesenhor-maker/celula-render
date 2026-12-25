@@ -83,7 +83,7 @@
   const PISTAS_MINI = Object.assign({}, PISTAS_BASE, {
     para_de_girar: /\b(stop\w* (spinning|rotating|turning)|parar de girar|dej\w* de girar|(tierra|planeta|earth|terra|mundo)\b[^.]{0,40}\b(gir\w*|rota\w*|spin\w*)|(gir\w*|rota\w*|spin\w*)\b[^.]{0,40}\b(tierra|planeta|earth|terra|mundo)\b|day (would )?last)/i,
     lua_perto: /\b(moon\b|tides?\b|lua\b|luna\b|mar\u00e9|mareas? (altas?|bajas?|del|de la)\b)/i,
-    esquenta: new RegExp(PISTAS_BASE.esquenta.source + '|\\b(hierv\\w*|herv\\w*|calient\\w*|vapor\\b|quem\\w*|grados\\b|ardor\\w*|arde\\b|arder\\b|ardiendo)', 'i'),
+    esquenta: new RegExp(PISTAS_BASE.esquenta.source + '|\\b(hierv\\w*|herv\\w*|calient\\w*|vapor\\b|quem\\w*|grados\\b|sudor\\w*|sudas?\\b|sudar\\b|ardor\\w*|arde\\b|arder\\b|ardiendo)', 'i'),
     tremor: new RegExp(PISTAS_BASE.tremor.source + '|\\b(sismo\\w*|temblor\\w*|tiembl\\w*|sacud\\w*|mece\\w*|meci\\w*|oscil\\w*|vaiv)', 'i'),
     /* 23/12: 'Llueve' nao era pista de chuva e 'tapa corrida' / 'corriente' viravam gente correndo (o video da chuva saiu com ceu limpo) */
     chove: new RegExp(PISTAS_BASE.chove.source + '|\\b(lluev\\w*|lluv\\w*|llov\\w*|aguacero\\w*|chubasco\\w*)', 'i'),

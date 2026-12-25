@@ -88,15 +88,15 @@
     [/hydrant|hidrante/i, 'hidrante'], [/statue of liberty|estatua de la libertad/i, 'liberdade'], [/\b(coffee|tea) ?(cup|mug)|\bmug\b|\btaza\b/i, 'xicara'],
     [/\bwhale\b|ballena/i, 'baleia'], [/\bhand\b|\bmano\b/i, 'mao'], [/bowling ball|bola de boliche/i, 'boliche'],
     [/soccer ball|\bbalon(es)?\b(?! de (basquet|baloncesto|rugby|voley))|pelota de futbol|bola de futebol/i, 'balon'], [/salto (del )?angel|angel falls|waterfall|cascada|catarata|cachoeira/i, 'cachoeira'], [/\bdoor\b|\bpuerta\b/i, 'porta'],
-    [/eiffel/i, 'eiffel'], [/grain of (salt|sugar)|salt grain|grano de (sal|azucar)/i, 'cubo']];
+    [/eiffel/i, 'eiffel'], [/^(el )?angel( de la independencia)?$|angel de la independencia|monumento a la independencia/i, 'anjo'], [/obelisco|obelisk/i, 'obelisco'], [/colpatria/i, 'colpatria'], [/costanera/i, 'costanera'], [/grain of (salt|sugar)|salt grain|grano de (sal|azucar)/i, 'cubo']];
   function tipoDe(nome, tipo) {
     const n = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), a = POR_NOME.find(([re]) => re.test(n));
     return a ? a[1] : normTipo(tipo);
   }
   const PROPRIOS = { abelha: [1, 0.66], tijolo: [1, 0.42], girafa: [0.52, 1], hidrante: [0.52, 1], liberdade: [0.34, 1], xicara: [1, 0.86], baleia: [1, 0.34],
-    mao: [0.62, 1], boliche: [1, 1], balon: [1, 1], cachoeira: [0.95, 1], porta: [0.46, 1], eiffel: [0.44, 1], cubo: [0.92, 0.92] };
-  const COR_PROPRIA = { abelha: '#F6B81C', tijolo: '#B5482E', girafa: '#F0BE5A', hidrante: '#D8322C', liberdade: '#CDBE9C', xicara: '#F4F6FB', baleia: '#4E7FA8', mao: '#E9B48A', boliche: '#3B2A86', balon: '#F7F8FB', cachoeira: '#7A6A55', porta: '#A9683A', eiffel: '#8A6240', cubo: '#EEF4FC' };
-  const CHAO = { abelha: 1, tijolo: 1, girafa: 1, hidrante: 1, liberdade: 1, xicara: 1, baleia: 1, mao: 1, boliche: 1, balon: 1, cachoeira: 1, porta: 1, eiffel: 1, cubo: 1, inseto: 1, formiga: 1, pessoa: 1, voce: 1, predio: 1, torre: 1, montanha: 1, arvore: 1, pedra: 1, animal: 1, veiculo: 1 };
+    mao: [0.62, 1], boliche: [1, 1], balon: [1, 1], cachoeira: [0.95, 1], porta: [0.46, 1], eiffel: [0.44, 1], anjo: [0.34, 1], obelisco: [0.13, 1], colpatria: [0.27, 1], costanera: [0.2, 1], cubo: [0.92, 0.92] };
+  const COR_PROPRIA = { abelha: '#F6B81C', tijolo: '#B5482E', girafa: '#F0BE5A', hidrante: '#D8322C', liberdade: '#CDBE9C', xicara: '#F4F6FB', baleia: '#4E7FA8', mao: '#E9B48A', boliche: '#3B2A86', balon: '#F7F8FB', cachoeira: '#7A6A55', porta: '#A9683A', eiffel: '#8A6240', anjo: '#D9A92B', obelisco: '#EFEDE6', colpatria: '#4A5C6A', costanera: '#7FB2D6', cubo: '#EEF4FC' };
+  const CHAO = { abelha: 1, tijolo: 1, girafa: 1, hidrante: 1, liberdade: 1, xicara: 1, baleia: 1, mao: 1, boliche: 1, balon: 1, cachoeira: 1, porta: 1, eiffel: 1, anjo: 1, obelisco: 1, colpatria: 1, costanera: 1, cubo: 1, inseto: 1, formiga: 1, pessoa: 1, voce: 1, predio: 1, torre: 1, montanha: 1, arvore: 1, pedra: 1, animal: 1, veiculo: 1 };
   const ICONE_TIPO = { formiga: 'inseto', inseto: 'inseto', terra: 'terra', sol: 'estrela', voce: 'pessoa', pessoa: 'pessoa',
     lua: 'lua', pedra: 'pedra', planeta: 'planeta', estrela: 'estrela', bola: 'objeto' };
   function normTipo(t) {
@@ -675,6 +675,31 @@
           for (let i = 1; i < N; i++) { const y = i / N * 0.93, y2 = (i + 1) / N * 0.93; if (y > 0.36) { lin([[-lar(y), y], [lar(y2), y2]], L, 0.008); lin([[lar(y), y], [-lar(y2), y2]], L, 0.008); } } lw();
           for (const y of [0.2, 0.4, 0.88]) cx(-lar(y) - 0.03, y - 0.012, lar(y) + 0.03, y + 0.012, 0.004, b, L);
           lw(0.03); c.strokeStyle = b; c.beginPath(); c.ellipse(px(0), py(0.03), 0.3 * w, 0.13 * h, 0, Math.PI, TAU); c.stroke(); lw(); cx(-0.014, 0.92, 0.014, 1, 0.002, L); break; }
+        /* 25/12: monumentos e torres da America Latina que saiam como torre ou caixa generica */
+        case 'anjo': {
+          const P = '#EDE4D0', S = '#CDBE9E', L = '#6B5B3C', O = '#E2AE2C', D = '#8A6410';
+          cx(-0.5, 0, 0.5, 0.045, 0.004, S, L); cx(-0.4, 0.045, 0.4, 0.09, 0.004, P, L); cx(-0.26, 0.09, 0.26, 0.2, 0.004, P, L); cx(-0.3, 0.2, 0.3, 0.22, 0.004, S, L);
+          for (const x of [-0.35, 0.35]) { eli(x, 0.115, 0.05, 0.026, D, L); }
+          pol([[-0.105, 0.22], [0.105, 0.22], [0.08, 0.74], [-0.08, 0.74]], P, L); pol([[0.02, 0.22], [0.105, 0.22], [0.08, 0.74], [0.015, 0.74]], S);
+          for (const y of [0.3, 0.42, 0.54, 0.66]) cx(-0.1, y, 0.1, y + 0.012, 0.002, O);
+          cx(-0.15, 0.74, 0.15, 0.775, 0.004, O, D); cx(-0.09, 0.775, 0.09, 0.8, 0.004, S, L);
+          pol([[-0.03, 0.9], [-0.2, 0.975], [-0.42, 0.965], [-0.33, 0.915], [-0.2, 0.88], [-0.04, 0.865]], O, D); pol([[0.03, 0.9], [0.2, 0.975], [0.42, 0.965], [0.33, 0.915], [0.2, 0.88], [0.04, 0.865]], O, D);
+          pol([[-0.09, 0.8], [0.09, 0.8], [0.055, 0.915], [-0.055, 0.915]], '#F2C64A', D); lin([[0.04, 0.905], [0.12, 0.985]], O, 0.05); lw(); eli(0.13, 0.99, 0.055, 0.01, O, D); eli(0, 0.935, 0.05, 0.02, '#F2C64A', D); break; }
+        case 'obelisco': {
+          const B = '#F3F1EA', S = '#C9C5B8', L = '#77725F';
+          pol([[-0.5, 0], [0.5, 0], [0.36, 0.93], [0, 1], [-0.36, 0.93]], B, L); pol([[0.1, 0], [0.5, 0], [0.36, 0.93], [0, 1], [0.07, 0.93]], S);
+          lin([[-0.36, 0.93], [0.07, 0.93], [0.36, 0.93]], L, 0.03); for (const x of [-0.2, -0.05]) cx(x - 0.04, 0.895, x + 0.04, 0.915, 0.01, '#4B4A44'); cx(-0.3, 0, -0.06, 0.035, 0.01, '#5B5648', L); break; }
+        case 'colpatria': {
+          const B = '#52616E', S = '#36424D', L = '#1E262D', V = '#DDE4E8';
+          cx(-0.5, 0, 0.5, 0.05, 0.004, '#8C969E', L); cx(-0.44, 0.05, 0.44, 0.93, 0.004, B, L); cx(0.14, 0.05, 0.44, 0.93, 0.004, S);
+          for (const x of [-0.42, -0.28, -0.14, 0, 0.14, 0.28, 0.42]) cx(x - 0.018, 0.05, x + 0.018, 0.93, 0.002, V);
+          cx(-0.46, 0.86, 0.46, 0.93, 0.004, V, L); cx(-0.2, 0.93, 0.2, 0.965, 0.004, S, L); lin([[0, 0.965], [0, 1]], L, 0.03); break; }
+        case 'costanera': {
+          const B = '#8CC0E2', S = '#5F93BA', L = '#2F5673', V = 'rgba(255,255,255,0.55)';
+          cx(-0.5, 0, 0.5, 0.03, 0.004, '#9AA6AE', L);
+          pol([[-0.44, 0.03], [0.44, 0.03], [0.38, 0.6], [0.29, 0.88], [-0.29, 0.88], [-0.38, 0.6]], B, L); pol([[0.12, 0.03], [0.44, 0.03], [0.38, 0.6], [0.29, 0.88], [0.09, 0.88]], S);
+          for (let i = 1; i < 17; i++) { const y = 0.03 + i * 0.05, a = y < 0.6 ? 0.42 - 0.07 * y : 0.38 - 0.32 * (y - 0.6); lin([[-a, y], [a, y]], V, 0.012); }
+          pol([[-0.29, 0.88], [0.29, 0.88], [0.2, 0.985], [0.08, 1], [-0.08, 1], [-0.2, 0.985]], '#D7E8F3', L); for (const x of [-0.18, -0.06, 0.06, 0.18]) lin([[x * 1.4, 0.88], [x, 0.985]], L, 0.02); lw(); break; }
         case 'cubo': { const L = '#8FA3BE'; pol([[-0.5, 0], [0.3, 0], [0.3, 0.76], [-0.5, 0.76]], '#EEF4FC', L); pol([[-0.5, 0.76], [-0.3, 1], [0.5, 1], [0.3, 0.76]], '#FFFFFF', L); pol([[0.3, 0], [0.5, 0.24], [0.5, 1], [0.3, 0.76]], '#C9D6E8', L); pol([[-0.42, 0.6], [-0.3, 0.7], [-0.36, 0.45]], '#FFFFFF'); break; }
       }
     }
