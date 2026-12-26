@@ -95,6 +95,7 @@
     const txt = String(cn.texto || ''), pedida = cn.acao || 'mostra';
     if (NEUTRAS[pedida] || (PISTAS[pedida] && PISTAS[pedida].test(txt))) return pedida;
     if (PISTAS_X && pedida === 'incendio' && /\b(fuego\w*|humo\b|llamas?\b|llamarada\w*)/i.test(txt)) return pedida;   /* so' confirma o pedido: 'no hay humo' nao pode inventar incendio */
+    if (PISTAS_X && pedida === 'inunda' && /\b(agua|mar|marea|r[ií]o)\b[^.]{0,30}\b(llega|sube|entra|cubre|tapa|invade|desborda)\b/i.test(txt)) return pedida;   /* 26/12: so' confirma o pedido; 'el agua te llega a la puerta' saia com a rua seca */
     // a primeira pista que bate, na ordem de PISTAS (do mais especifico ao geral)
     for (const a of Object.keys(PISTAS)) {
       if (PISTAS[a].test(txt)) {
@@ -1037,7 +1038,8 @@
         for (let k = 0; k < nr; k++) { const m = new T.Mesh(new T.IcosahedronGeometry(acao === 'impacto' ? (globo ? 0.6 : 1.0) : 0.3 + r() * 0.25, 0), M('#7A6A5E', { emis: '#3A1500' })); const b = brilho('rgba(255,140,40,1)', acao === 'impacto' ? 4 : 1.6); m.add(b); m.userData = { x: (r() - 0.5) * 12, z: (r() - 0.5) * 8 - 1, fase: r() }; sc.add(m); o.rochas.push(m); }
       }
       if (acao === 'aurora') { o.auroras = []; for (let k = 0; k < 3; k++) { const pl = new T.Mesh(new T.PlaneGeometry(26, 3.2, 24, 1), new T.MeshBasicMaterial({ color: ['#4CFFB0', '#5CC8FF', '#B07CFF'][k], transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending })); pl.position.set(0, 13 + k * 1.2, -14 - k * 2); pl.userData.base = pl.geometry.attributes.position.array.slice(); sc.add(pl); o.auroras.push(pl); } }
-      if (acao === 'lua_perto' && !globo) { const lu = new T.Mesh(new T.IcosahedronGeometry(3.2, 2), M('#CFCAC0')); lu.position.set(-5, 16, -26); sc.add(lu); o.luaGrande = lu; }
+      const luaSegue = MINI_FIX && !globo && acao !== 'lua_perto' && hora === 'noite' && spec.cenas.slice(0, Math.max(0, spec.cenas.indexOf(cn))).some((x) => x.acaoV2 === 'lua_perto');   /* 26/12: depois da Lua gigante, a cena seguinte da mesma noite voltava a ter um pontinho no ceu */
+      if ((acao === 'lua_perto' || luaSegue) && !globo) { const lu = new T.Mesh(new T.IcosahedronGeometry(3.2, 2), M('#CFCAC0')); lu.position.set(-5, 16, -26); sc.add(lu); o.luaGrande = lu; if (luaSegue) { lu.userData.segue = true; if (o.solS) o.solS.visible = false; } }
       const semAltura = MINI_FIX && acao === 'compara' && !/\b(metros?|cent[ií]metros?|cm|altura|alt[oa]s?|estatura|grandes?|tama[nñ]o|mide)\b/i.test(String(cn.texto || ''));   /* 23/12: comparar decibeis punha uma regua de altura no quarto */
       if (!globo && !semAltura && (acao === 'compara' || acao === 'cresce' || acao === 'encolhe')) {
         // a regua de altura ao lado de quem cresce: a escala precisa de referencia
@@ -1426,7 +1428,7 @@
       });
       if (o.gelos) o.gelos.forEach((g, j) => { const q = U.clamp((k - 0.55 - j * 0.02) / 0.2, 0, 1); g.visible = q > 0; g.scale.set(1, q, 1); g.position.y = 1.45 * q; });
       if (o.regua) { o.regua.visible = true; o.regua.position.x = 1.6 + (acao === 'cresce' ? U.saida(k) * 1.6 : 0); }
-      if (o.luaGrande) { const q = U.suave(k); noCeu(o.luaGrande, 0.35, 0.55 - q * 0.1, 52 - q * 12); o.luaGrande.scale.setScalar(1 + q * 0.9); }
+      if (o.luaGrande) { const q = o.luaGrande.userData.segue ? 0.4 : U.suave(k); noCeu(o.luaGrande, 0.35, 0.55 - q * 0.1, 52 - q * 12); o.luaGrande.scale.setScalar(1 + q * 0.9); }
       if (o.auroras) o.auroras.forEach((pl, j) => { noCeu(pl, 0, 0.55 + j * 0.08, 26 + j * 3); pl.lookAt(cam.position.x, pl.position.y, cam.position.z); pl.material.opacity = 0.32 * U.suave(k * 2); const a = pl.geometry.attributes.position, b = pl.userData.base; for (let q = 0; q < a.count; q++) a.setZ(q, b[q * 3 + 2] + Math.sin(b[q * 3] * 0.35 + t * (0.8 + j * 0.3)) * 1.6); a.needsUpdate = true; });
       // ---- particulas (posicao = funcao de t)
       const fx = o.fx, rr = U.rng(17);

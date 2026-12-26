@@ -394,6 +394,18 @@
             add('esfera', pedra, [l * 0.355, 0.735, 0], [0.05, 0.04, 0.03], null, 'pedra'); });
           add('cilindro', pedra, [0, 0.775, 0], [0.04, 0.04, 0.04], null, 'pedra'); add('esfera', pedra, [0, 0.83, 0], [0.075, 0.09, 0.075], null, 'pedra');
           add('esfera', so, [0, 0.845, -0.012], [0.085, 0.085, 0.08], null, 'pedra'); add('esfera', so, [0, 0.8, 0.022], [0.05, 0.05, 0.03], null, 'pedra'); break; }
+        case 'estatua_rota': {   // 26/12: o Cristo Roto (Aguascalientes) saia inteiro; ele nao tem o braco direito nem a perna direita, e tem a cruz atras
+          const pedra = cor || '#D8D2C4', so = '#A79F8E';
+          add('caixa', '#9F9889', [0, 0.05, 0], [0.34, 0.1, 0.28], null, 'pedra'); add('caixa', '#B8B0A0', [0, 0.125, 0], [0.26, 0.05, 0.22], null, 'pedra');
+          add('caixa', '#7E7466', [0, 0.57, -0.075], [0.05, 0.86, 0.035], null, 'pedra'); add('caixa', '#7E7466', [0, 0.79, -0.075], [0.62, 0.05, 0.035], null, 'pedra');
+          add('cilindro', pedra, [0.035, 0.27, 0], [0.055, 0.24, 0.055], null, 'pedra'); add('caixa', pedra, [0.035, 0.16, 0.02], [0.055, 0.025, 0.09], null, 'pedra');   /* so' a perna esquerda */
+          add('cilindro', pedra, [-0.035, 0.35, 0], [0.058, 0.08, 0.058], null, 'pedra'); add('cilindro', so, [-0.035, 0.307, 0], [0.05, 0.008, 0.05], null, 'pedra');   /* coto da direita */
+          add('caixa', so, [0, 0.42, 0], [0.145, 0.09, 0.1], null, 'tecido'); add('cone', so, [0.07, 0.38, 0.02], [0.05, 0.12, 0.05], [0, 0, 180], 'tecido');
+          add('cilindro', pedra, [0, 0.56, 0], [0.13, 0.22, 0.09], null, 'pedra'); add('caixa', pedra, [0, 0.69, 0], [0.17, 0.07, 0.085], null, 'pedra');
+          add('cilindro', pedra, [0.19, 0.735, 0], [0.05, 0.25, 0.05], [0, 0, 100], 'pedra'); add('esfera', pedra, [0.32, 0.758, 0], [0.05, 0.045, 0.035], null, 'pedra');
+          add('esfera', so, [-0.092, 0.7, 0], [0.045, 0.05, 0.05], null, 'pedra');   /* ombro partido */
+          add('cilindro', pedra, [0, 0.755, 0], [0.04, 0.05, 0.04], null, 'pedra'); add('esfera', pedra, [0, 0.82, 0.005], [0.075, 0.095, 0.075], [0, 0, 8], 'pedra');
+          add('esfera', so, [0, 0.84, -0.012], [0.086, 0.085, 0.08], null, 'pedra'); add('esfera', so, [0, 0.788, 0.028], [0.05, 0.05, 0.03], null, 'pedra'); break; }
         case 'estatua_libertad': case 'estatua_espada': case 'estatua_pie': {   // 23/12: toda estatua saia como o Cristo ou como o boneco de camisa azul
           const pedra = cor || '#CFC9BB', so = '#A9A294', lib = nome === 'estatua_libertad', esp = nome === 'estatua_espada';
           const k = lib ? 0.8 : esp ? 0.7 : 1, b0 = lib ? 0.3 : 0.14, py = (y) => b0 + (y - 0.14) * (lib ? 0.62 : esp ? 0.72 : 1), e = lib ? 0.72 : esp ? 0.8 : 1;   // altura total = 1 contando o braco erguido
@@ -438,7 +450,7 @@
       [/\b(tierra|terra|earth|planeta tierra)\b/i, 'p_terra'], [/\b(sol|sun|el sol)\b/i, 'p_sol'], [/j[uú]piter/i, 'p_jupiter'], [/netuno|neptuno|neptune/i, 'p_netuno'],
       [/\b(luna|lua|moon)\b/i, 'p_lua'], [/merc[uú]rio|mercury/i, 'p_mercurio'], [/\bmarte\b|\bmars\b/i, 'p_marte'], [/\bsaturno\b|\bsaturn\b/i, 'p_saturno'],
       [/elefante|elephant|mamut|mammoth/i, 'elefante'], [/ballena|baleia|whale/i, 'baleia'], [/titanic|seawise|crucero|transatl|cruise ship|ocean liner/i, 'titanic'], [/boeing|\b747\b|stratolaunch|avi[oó]n de pasajeros|jumbo/i, 'b747'],
-      [/everest|olympus mons|ojos del salado|popocat|\bmonte\b|\bmount\b|kilimanjaro|aconcagua/i, 'everest'], [/(estatua|statue|est[aá]tua) (de la|of|da) (libertad|liberty|liberdade)/i, 'estatua_libertad'], [/madre patria|motherland|m[aã]e p[aá]tria/i, 'estatua_espada'], [/cristo/i, 'estatua'],
+      [/everest|olympus mons|ojos del salado|popocat|\bmonte\b|\bmount\b|kilimanjaro|aconcagua/i, 'everest'], [/(estatua|statue|est[aá]tua) (de la|of|da) (libertad|liberty|liberdade)/i, 'estatua_libertad'], [/madre patria|motherland|m[aã]e p[aá]tria/i, 'estatua_espada'], [/cristo roto/i, 'estatua_rota'], [/cristo/i, 'estatua'],
       [/\bvirgen\b|\bvirgem\b|\bvirgin\b|\bbuda\b|buddha|guan ?yin|estatua|statue|est[aá]tua|\bcoloso\b|colossus|moai|ushiku/i, 'estatua_pie'], [/\bcasa\b|\bhouse\b|\bhome\b/i, 'casa']];
     /* 23/12: no JS o \b trata letra com acento como separador -- 'Pan de Azucar' (com acento) casava com \bcar\b e virava carro. Compara o nome com e sem acento, sempre com a palavra inteira. */
     const casaNome = (re, n) => { const s = String(n || '').normalize('NFC'), sa = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const m = re.exec(sa) ; if (m) return true; const m2 = re.exec(s); return !!m2 && !/[\u00c0-\u024f]/.test((s[m2.index - 1] || '') + (s[m2.index + m2[0].length] || '')); };
