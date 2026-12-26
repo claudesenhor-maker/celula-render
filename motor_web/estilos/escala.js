@@ -462,7 +462,7 @@
         g = new T.Group();
         it.partes.slice(0, 48).forEach((p) => { const m = new T.Mesh((F[p.forma] || F.caixa)(), M(corOk(p.cor, cor || '#B8C4D0'), p.material));
           m.position.set(...vet(p.pos, -5, 5, [0, 0.5, 0])); m.scale.set(...vet(p.tam, 0.001, 5, [1, 1, 1])); m.rotation.set(...vet(p.giro, -360, 360, [0, 0, 0]).map((a) => (a * Math.PI) / 180)); g.add(m); });
-      } else g = pecaPronta(String(it.modelo || 'cilindro'), cor, tam);
+      } else g = modeloV7(String(it.modelo || ''), cor) || pecaPronta(String(it.modelo || 'cilindro'), cor, tam);   /* 26/12: 'piramide' e 'dinossauro' no modelo, com nome proprio (Kukulkan), saiam como cilindro */
       if (!v7g && !pronto && Array.isArray(it.partes) && it.partes.length) g.traverse((m) => { if (m.isMesh && m.geometry) { const ln = new T.LineSegments(new T.EdgesGeometry(m.geometry, 32), new T.LineBasicMaterial({ color: '#1B1B1B', transparent: true, opacity: 0.45 })); m.add(ln); } });
       // normaliza: a MAIOR dimensao vira `tamanho_m` (a baleia mede 30 m de
       // comprimento, nao de altura; a torre, 330 m de altura)
