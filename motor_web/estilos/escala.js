@@ -360,6 +360,23 @@
           const pedra = cor || '#D9B26F';
           for (let k = 0; k < 12; k++) { const f = 1 - k / 12; add('caixa', k % 2 ? pedra : '#CBA463', [0, k / 12 + 1 / 24, 0], [1.55 * f, 1 / 12, 1.55 * f]); }
           add('caixa', '#1B1B1B', [0, 0.12, 0.78], [0.08, 0.1, 0.01]); break; }
+        case 'obelisco': {   /* 27/12: o Obelisco de Buenos Aires saia como 4 pernas (torre) */
+          const pd = cor || '#EFEDE4';
+          for (let k = 0; k < 16; k++) { const f = 0.115 - 0.04 * (k / 15); add('caixa', pd, [0, 0.03 + (k + 0.5) * 0.055, 0], [f, 0.0552, f], null, 'pedra'); }
+          add('caixa', '#D8D4C6', [0, 0.015, 0], [0.16, 0.03, 0.16], null, 'pedra'); add('piramide', pd, [0, 0.955, 0], [0.0884, 0.09, 0.0884], [0, 45, 0], 'pedra');
+          add('caixa', '#4A4A48', [0, 0.06, 0.058], [0.03, 0.06, 0.004]); [-0.012, 0.012].forEach((x) => add('caixa', '#3A3A3A', [x, 0.885, 0.039], [0.009, 0.018, 0.004])); break; }
+        case 'latino': {   /* 27/12: Torre Latinoamericana -- base larga, torre com recuo, mirante e antena */
+          const vd = '#7E9DB2', pn = '#C9D4DA';
+          comFachada(add('caixa_viva', vd, [0, 0.1, 0], [0.3, 0.2, 0.26], null, 'vidro'), pn, 10, 8, { vidro: vd, faixa: true });
+          comFachada(add('caixa_viva', vd, [0, 0.42, 0], [0.19, 0.46, 0.17], null, 'vidro'), pn, 7, 22, { vidro: vd, faixa: true });
+          comFachada(add('caixa_viva', vd, [0, 0.695, 0], [0.13, 0.09, 0.12], null, 'vidro'), pn, 5, 4, { vidro: vd, faixa: true });
+          add('caixa', '#DDE3E6', [0, 0.655, 0], [0.2, 0.01, 0.18], null, 'metal'); add('caixa', '#DDE3E6', [0, 0.745, 0], [0.145, 0.012, 0.135], null, 'metal');
+          add('caixa', '#8FA0AA', [0, 0.77, 0], [0.07, 0.04, 0.07], null, 'metal'); add('cilindro', '#D0564A', [0, 0.85, 0], [0.022, 0.12, 0.022], null, 'metal'); add('cilindro', '#E8ECEE', [0, 0.95, 0], [0.01, 0.1, 0.01], null, 'metal'); break; }
+        case 'costanera': {   /* 27/12: Gran Torre Costanera -- vidro que afina e coroa em grade */
+          const vd = '#6FA6C8', pn = '#A9CBDD';
+          for (let k = 0; k < 9; k++) { const f = 0.2 - 0.05 * Math.pow(k / 8, 1.6); comFachada(add('caixa_viva', vd, [0, (k + 0.5) * 0.1, 0], [f, 0.1, f], null, 'vidro'), pn, 7, 5, { vidro: vd, faixa: true }); }
+          for (let k = 0; k < 6; k++) [-1, 1].forEach((l) => { const u = -0.066 + k * 0.0264; add('caixa', '#E6EEF2', [u, 0.95, l * 0.068], [0.007, 0.1, 0.007], null, 'metal'); add('caixa', '#E6EEF2', [l * 0.068, 0.95, u], [0.007, 0.1, 0.007], null, 'metal'); });
+          add('caixa', '#E6EEF2', [0, 0.996, 0], [0.145, 0.008, 0.145], null, 'metal'); add('caixa', '#9FC4D8', [0, 0.93, 0], [0.11, 0.06, 0.11], null, 'vidro'); break; }
         case 'estadio': {   // comprimento = 1: gramado com linhas, arquibancadas, refletores
           add('caixa', '#3E8A3A', [0, 0.005, 0], [0.7, 0.01, 0.45]);
           for (let k = 0; k < 8; k++) add('caixa', k % 2 ? '#4E9A4A' : '#3E8A3A', [-0.35 + 0.04375 + k * 0.0875, 0.011, 0], [0.0875, 0.002, 0.45]);
@@ -444,7 +461,7 @@
     }
     const PELO_NOME_V7 = [[/monta[nñ]a\s*rusa|montanha[- ]russa|roller\s*coaster|kingda\s*ka/i, 'montanha_russa'], [/victoria\s+(boliviana|amaz)|vit[oó]ria[- ]r[eé]gia|water\s*lily|nen[uú]far/i, 'vitoria_regia'],
       [/\bhoja\b|\bfolha\b|\bleaf\b/i, 'folha'], [/tibur[oó]n|tubar[aã]o|shark|megalod/i, 'tubarao'], [/dinosaur|dinossauro|t-?rex|tyrannosaur|braqui|brachio/i, 'dinossauro'],
-      [/\btren\b|\btrem\b|\btrain\b|\bmetr[oô]\b/i, 'trem'], [/pir[aá]mide|pyramid/i, 'piramide'], [/estadio|est[aá]dio|stadium|cancha|campo de f[uú]tbol|football field|soccer field/i, 'estadio'],
+      [/\btren\b|\btrem\b|\btrain\b|\bmetr[oô]\b/i, 'trem'], [/pir[aá]mide|pyramid|kukulk|chich[eé]n|keops|\bgiza\b|\bguiza\b/i, 'piramide'], [/obelisco|obelisk|washington monument/i, 'obelisco'], [/latinoamericana/i, 'latino'], [/costanera/i, 'costanera'], [/estadio|est[aá]dio|stadium|cancha|campo de f[uú]tbol|football field|soccer field/i, 'estadio'],
       [/cami[oó]n|caminh[aã]o|\btruck\b/i, 'caminhao'], [/redwood|sequoia|secuoya|hyperion/i, 'arvore_gigante'], [/campana|\bsino\b|\bbell\b/i, 'sino'],
 [/saturno\s*v\b|saturn\s*v\b/i, 'saturno5'], [/burj/i, 'burj'], [/eiffel/i, 'eiffel'], [/empire state/i, 'empire'],
       [/\b(tierra|terra|earth|planeta tierra)\b/i, 'p_terra'], [/\b(sol|sun|el sol)\b/i, 'p_sol'], [/j[uú]piter/i, 'p_jupiter'], [/netuno|neptuno|neptune/i, 'p_netuno'],
