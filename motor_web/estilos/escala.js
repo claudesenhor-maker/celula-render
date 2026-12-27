@@ -481,9 +481,11 @@
       // v3 (13/11): item CHATO (folha, espelho, pista, pegada) deitado no chao vira uma linha invisivel -- a comparacao
       // do titulo some. Ele fica EM PE, inclinado para a camera, como uma placa: a area aparece.
       const deitado = it.deitado === true || /acostad|deitad|lying down/i.test(String(it.nome || ''));   /* 27/12: "Tu acostado" e "el Cristo acostado" apareciam em pe */
-      if (deitado) { const dg = new T.Group(), rg0 = g.userData.rig; dg.add(g); g.rotation.z = Math.PI / 2; if (rg0) delete g.userData.rig; g = dg; }
+      if (deitado) {   /* de costas no chao: a altura vira comprimento (cabeca a esquerda), a frente olha para cima, centrado no lugar do item */
+        const dg = new T.Group(), dg2 = new T.Group(); if (g.userData.rig) delete g.userData.rig; dg2.add(g); g.rotation.set(-Math.PI / 2, 0, 0); dg2.rotation.y = Math.PI / 2; dg.add(dg2);
+        const bd = new T.Box3().setFromObject(dg); dg2.position.x -= (bd.min.x + bd.max.x) / 2; dg2.position.z -= (bd.min.z + bd.max.z) / 2; g = dg; }
       const b0 = new T.Box3().setFromObject(g), dx0 = b0.max.x - b0.min.x, dy0 = b0.max.y - b0.min.y, dz0 = b0.max.z - b0.min.z;
-      if (dy0 < 0.2 * Math.max(dx0, dz0) && dz0 > 0.12 * dx0) {   /* v11 (26/11): 0.3 deixava folha de palmeira (25 x 4 m) deitada -- linha sob a etiqueta */ const pe = new T.Group(); pe.add(g); g.rotation.x = Math.PI / 2 * 0.88; g = pe; g.userData.emPe = true; }
+      if (!deitado && dy0 < 0.2 * Math.max(dx0, dz0) && dz0 > 0.12 * dx0) {   /* v11 (26/11): 0.3 deixava folha de palmeira (25 x 4 m) deitada -- linha sob a etiqueta */ const pe = new T.Group(); pe.add(g); g.rotation.x = Math.PI / 2 * 0.88; g = pe; g.userData.emPe = true; }
       const b = new T.Box3().setFromObject(g), maior = Math.max(1e-6, b.max.y - b.min.y, b.max.x - b.min.x);
       g.scale.multiplyScalar(tam / maior); g.position.y = -b.min.y * (tam / maior);
       const b2 = new T.Box3().setFromObject(g), alt = Math.max(1e-6, b2.max.y - b2.min.y), larg = Math.max(alt * 0.2, b2.max.x - b2.min.x);
@@ -944,7 +946,7 @@
       // (ou a falta) fica marcada na cota com o numero -- "sobran 33 m" vira imagem.
       if (a > 0 && itens[a] && itens[a - 1] && !teaser && local > 0.9 && !(spec.titulo && t < 3.3)) {
         const it = itens[a], pv = itens[a - 1], rz = it.tam / pv.tam;
-        if (rz >= 1.04 && rz < 1.5 || rz <= 1 / 1.04 && rz > 1 / 1.5) {
+        if ((rz >= 1.04 && rz < 1.5 || rz <= 1 / 1.04 && rz > 1 / 1.5) && it.alt >= 0.9 * it.tam && pv.alt >= 0.9 * pv.tam) {   /* 27/12: a cota e' vertical; com item comprido ou deitado o +N m nao batia com a altura */
           const pr = (x3, y3) => { const v = new T.Vector3(x3, y3, 0).project(cam); return [(v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H, v.z]; };
           const xl = it.x + it.larg * 0.62, [xa, ya] = pr(pv.x - pv.larg * 0.45, pv.alt), [xb, yb, zb] = pr(xl, pv.alt), [, yt] = pr(xl, it.alt);
           const e = U.saida(U.clamp((local - 0.9) / 0.5, 0, 1));
