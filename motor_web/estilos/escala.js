@@ -480,6 +480,8 @@
       // comprimento, nao de altura; a torre, 330 m de altura)
       // v3 (13/11): item CHATO (folha, espelho, pista, pegada) deitado no chao vira uma linha invisivel -- a comparacao
       // do titulo some. Ele fica EM PE, inclinado para a camera, como uma placa: a area aparece.
+      const deitado = it.deitado === true || /acostad|deitad|lying down/i.test(String(it.nome || ''));   /* 27/12: "Tu acostado" e "el Cristo acostado" apareciam em pe */
+      if (deitado) { const dg = new T.Group(), rg0 = g.userData.rig; dg.add(g); g.rotation.z = Math.PI / 2; if (rg0) delete g.userData.rig; g = dg; }
       const b0 = new T.Box3().setFromObject(g), dx0 = b0.max.x - b0.min.x, dy0 = b0.max.y - b0.min.y, dz0 = b0.max.z - b0.min.z;
       if (dy0 < 0.2 * Math.max(dx0, dz0) && dz0 > 0.12 * dx0) {   /* v11 (26/11): 0.3 deixava folha de palmeira (25 x 4 m) deitada -- linha sob a etiqueta */ const pe = new T.Group(); pe.add(g); g.rotation.x = Math.PI / 2 * 0.88; g = pe; g.userData.emPe = true; }
       const b = new T.Box3().setFromObject(g), maior = Math.max(1e-6, b.max.y - b.min.y, b.max.x - b.min.x);
@@ -490,7 +492,7 @@
       sc.add(g);
       const dzS = Math.max(alt * 0.12, Math.min(b2.max.z - b2.min.z, larg) * 0.75), sm = new T.Mesh(new T.CircleGeometry(0.5, 40), new T.MeshBasicMaterial({ map: texSombra(), transparent: true, depthWrite: false, opacity: 0.55, toneMapped: false, fog: false }));
       sm.rotation.x = -Math.PI / 2; sm.scale.set(larg * 1.35, dzS * 2.2, 1); sm.renderOrder = 3; sm.userData.sombra = true; sc.add(sm);
-      return { nome: String(it.nome || 'item ' + (i + 1)).slice(0, 26), tam, alt, larg, prof: Math.max(1e-6, b2.max.z - b2.min.z), g, sm, s0: g.scale.clone(), y0: g.position.y, vivo: (pronto || it.modelo) === 'pessoa', rig };
+      return { nome: String(it.nome || 'item ' + (i + 1)).slice(0, 26), tam, alt, larg, prof: Math.max(1e-6, b2.max.z - b2.min.z), g, sm, s0: g.scale.clone(), y0: g.position.y, vivo: !deitado && (pronto || it.modelo) === 'pessoa', rig };
     });
     // lado a lado, do menor para a direita, com um respiro proporcional
     let x = 0; itens.forEach((it, i) => { if (i) x += (itens[i - 1].larg + it.larg) * 0.5 + Math.max(itens[i - 1].larg, it.larg) * 0.12; it.x = x;   /* v11 (26/11): respiro 0.25->0.12 -- no quadro em pe a fileira larga encolhia os itens */ it.g.position.x = x; it.sm.position.set(x + it.larg * 0.08, it.alt * 0.002, 0); });
