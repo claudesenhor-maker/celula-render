@@ -485,7 +485,16 @@
       let g;
       const v7 = modeloV7PeloNome(it.nome), v7g = v7 ? modeloV7(v7, cor) : null;
       const pronto = v7g ? null : modeloPeloNome(it.nome);   // 14/11: o nome manda sobre o `modelo` do roteiro
-      if (v7g) g = v7g;
+      /* 28/12: '3 Piramides del Sol' saia como UMA piramide gigante. Nome com numero + item de base no roteiro, com a conta fechada, vira torre de copias. */
+      const mPil = /^\s*(\d{1,3})\s+\S/.exec(String(it.nome || '')), nPil = mPil && v7 === 'piramide' ? Number(mPil[1]) : 0;
+      const baseP = nPil >= 2 && nPil <= 120 ? spec.itens.find((q) => q && q !== it && !/^\s*\d/.test(String(q.nome || '')) && modeloV7PeloNome(q.nome) === v7 && Math.abs(Number(q.tamanho_m) * nPil / tam - 1) < 0.03) : null;
+      if (baseP) {
+        g = new T.Group();
+        for (let k = 0; k < nPil; k++) {
+          if (nPil <= 13) { const u = modeloV7(v7, cor); u.position.y = k; g.add(u); }
+          else for (let q = 0; q < 3; q++) { const f = 1 - q / 3, u = new T.Mesh(F.caixa(), M(q % 2 ? '#CBA463' : corOk(it.cor, '#D9B26F'))); u.position.set(0, k + (q + 0.5) / 3, 0); u.scale.set(1.55 * f, 1 / 3, 1.55 * f); g.add(u); }
+        }
+      } else if (v7g) g = v7g;
       else if (pronto) g = pecaPronta(pronto, cor, tam);
       else if (Array.isArray(it.partes) && it.partes.length) {
         g = new T.Group();
@@ -503,7 +512,7 @@
         const bd = new T.Box3().setFromObject(dg); dg2.position.x -= (bd.min.x + bd.max.x) / 2; dg2.position.z -= (bd.min.z + bd.max.z) / 2; g = dg; }
       const b0 = new T.Box3().setFromObject(g), dx0 = b0.max.x - b0.min.x, dy0 = b0.max.y - b0.min.y, dz0 = b0.max.z - b0.min.z;
       if (!deitado && dy0 < 0.2 * Math.max(dx0, dz0) && dz0 > 0.12 * dx0) {   /* v11 (26/11): 0.3 deixava folha de palmeira (25 x 4 m) deitada -- linha sob a etiqueta */ const pe = new T.Group(); pe.add(g); g.rotation.x = Math.PI / 2 * 0.88; g = pe; g.userData.emPe = true; }
-      const b = new T.Box3().setFromObject(g), maior = Math.max(1e-6, b.max.y - b.min.y, b.max.x - b.min.x);
+      const b = new T.Box3().setFromObject(g), maior = v7 === 'piramide' && !deitado ? Math.max(1e-6, b.max.y - b.min.y) : Math.max(1e-6, b.max.y - b.min.y, b.max.x - b.min.x);   /* 28/12: o numero dito da piramide e' a altura; medida pela base ela saia mais baixa */
       g.scale.multiplyScalar(tam / maior); g.position.y = -b.min.y * (tam / maior);
       const b2 = new T.Box3().setFromObject(g), alt = Math.max(1e-6, b2.max.y - b2.min.y), larg = Math.max(alt * 0.2, b2.max.x - b2.min.x);
       g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -511,7 +520,7 @@
       sc.add(g);
       const dzS = Math.max(alt * 0.12, Math.min(b2.max.z - b2.min.z, larg) * 0.75), sm = new T.Mesh(new T.CircleGeometry(0.5, 40), new T.MeshBasicMaterial({ map: texSombra(), transparent: true, depthWrite: false, opacity: 0.55, toneMapped: false, fog: false }));
       sm.rotation.x = -Math.PI / 2; sm.scale.set(larg * 1.35, dzS * 2.2, 1); sm.renderOrder = 3; sm.userData.sombra = true; sc.add(sm);
-      return { nome: String(it.nome || 'item ' + (i + 1)).slice(0, 26), tam, alt, larg, prof: Math.max(1e-6, b2.max.z - b2.min.z), g, sm, s0: g.scale.clone(), y0: g.position.y, vivo: !deitado && (pronto || it.modelo) === 'pessoa', rig };
+      return { empilhado: !!baseP, nome: String(it.nome || 'item ' + (i + 1)).slice(0, 26), tam, alt, larg, prof: Math.max(1e-6, b2.max.z - b2.min.z), g, sm, s0: g.scale.clone(), y0: g.position.y, vivo: !deitado && (pronto || it.modelo) === 'pessoa', rig };
     });
     // lado a lado, do menor para a direita, com um respiro proporcional
     let x = 0; itens.forEach((it, i) => { if (i) x += (itens[i - 1].larg + it.larg) * 0.5 + Math.max(itens[i - 1].larg, it.larg) * 0.12; it.x = x;   /* v11 (26/11): respiro 0.25->0.12 -- no quadro em pe a fileira larga encolhia os itens */ it.g.position.x = x; it.sm.position.set(x + it.larg * 0.08, it.alt * 0.002, 0); });
@@ -630,6 +639,7 @@
     const pilhas = itens.map((it, a) => {
       if (a === 0 || !spec.cenas.some((cn, i) => idxAlvo(cn, i) === a)) return null;
       const pv = itens[a - 1], N = it.tam / pv.tam;
+      if (it.empilhado || pv.empilhado) return null;   /* 28/12: a torre de copias ja' mostra a conta */
       if (!(N >= 1.5 && N <= 40)) return null;
       const alto = it.alt >= 0.9 * it.tam, vert = alto && pv.alt >= 0.9 * pv.tam, horiz = !alto && it.larg >= 0.9 * it.tam && pv.larg >= 0.9 * pv.tam;   /* a conta da pilha tem de fechar com a medida do selo */
       if (!vert && !horiz) return null;

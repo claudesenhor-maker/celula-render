@@ -98,6 +98,8 @@
     if (NEUTRAS[pedida] || (PISTAS[pedida] && PISTAS[pedida].test(txt))) return pedida;
     if (PISTAS_X && pedida === 'incendio' && /\b(fuego\w*|humo\b|llamas?\b|llamarada\w*)/i.test(txt)) return pedida;   /* so' confirma o pedido: 'no hay humo' nao pode inventar incendio */
     if (PISTAS_X && pedida === 'inunda' && /\b(agua|mar|marea|r[ií]o)\b[^.]{0,30}\b(llega|sube|entra|cubre|tapa|invade|desborda)\b/i.test(txt)) return pedida;   /* 26/12: so' confirma o pedido; 'el agua te llega a la puerta' saia com a rua seca */
+    if (PISTAS_X && pedida === 'inunda' && /\bagua\b[^.]{0,20}\bcorre\b[^.]{0,20}\b(calles?|banqueta|patio)\b/i.test(txt)) return pedida;   /* 28/12: 'el agua corre por toda la calle' virava gente correndo na rua seca */
+    if (PISTAS_X && pedida === 'chove' && /\b(gotas?|gotitas?|granizo\w*|paraguas|tormentas?)\b/i.test(txt)) return pedida;   /* 28/12: so' confirma o pedido; 'las gotas te pican' e 'tu paraguas truena' saiam sem chuva e com sol */
     // a primeira pista que bate, na ordem de PISTAS (do mais especifico ao geral)
     for (const a of Object.keys(PISTAS)) {
       if (PISTAS[a].test(txt)) {
