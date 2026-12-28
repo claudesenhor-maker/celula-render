@@ -81,6 +81,8 @@
      virava 'lua_perto' (lua cinza enorme no ceu). Aqui o giro so' vale com o planeta na frase, a lua so' com lua/mare de
      verdade, e calor/tremor reconhecem as palavras do espanhol. */
   const PISTAS_MINI = Object.assign({}, PISTAS_BASE, {
+    /* 28/12: 'Sin lluvia tu llave se seca' nao era pista de estiagem e virava 'seca' (o mar secando, com a rua alagada) */
+    estiagem: new RegExp(PISTAS_BASE.estiagem.source + '|\\b(sin (lluvias?|nubes)\\b|sequ[i\u00ed]a|(no|nunca m[a\u00e1]s|dej\\w* de|ya no) (llueve|llover|lloviera|llovi\u00f3)|no hay (lluvia|nubes)\\b)', 'i'),
     para_de_girar: /\b(stop\w* (spinning|rotating|turning)|parar de girar|dej\w* de girar|(tierra|planeta|earth|terra|mundo)\b[^.]{0,40}\b(gir\w*|rota\w*|spin\w*)|(gir\w*|rota\w*|spin\w*)\b[^.]{0,40}\b(tierra|planeta|earth|terra|mundo)\b|day (would )?last)/i,
     lua_perto: /\b(moon\b|tides?\b|lua\b|luna\b|mar\u00e9|mareas? (altas?|bajas?|del|de la)\b)/i,
     esquenta: new RegExp(PISTAS_BASE.esquenta.source + '|\\b(hierv\\w*|herv\\w*|calient\\w*|vapor\\b|quem\\w*|grados\\b|sudor\\w*|sudas?\\b|sudar\\b|ardor\\w*|arde\\b|arder\\b|ardiendo)', 'i'),

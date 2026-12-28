@@ -88,7 +88,7 @@
     [/hydrant|hidrante/i, 'hidrante'], [/statue of liberty|estatua de la libertad/i, 'liberdade'], [/\b(coffee|tea) ?(cup|mug)|\bmug\b|\btaza\b/i, 'xicara'],
     [/\bwhale\b|ballena/i, 'baleia'], [/\bhand\b|\bmano\b/i, 'mao'], [/bowling ball|bola de boliche/i, 'boliche'],
     [/soccer ball|\bbalon(es)?\b(?! de (basquet|baloncesto|rugby|voley))|pelota de futbol|bola de futebol/i, 'balon'], [/salto (del )?angel|angel falls|waterfall|cascada|catarata|cachoeira/i, 'cachoeira'], [/\bdoor\b|\bpuerta\b/i, 'porta'],
-    [/\bmonedas?\b|\bmoedas?\b|\bcoins?\b/i, 'moneda'], [/eiffel/i, 'eiffel'], [/^(el )?angel( de la independencia)?$|angel de la independencia|monumento a la independencia/i, 'anjo'], [/obelisco|obelisk/i, 'obelisco'], [/colpatria/i, 'colpatria'], [/costanera/i, 'costanera'], [/burj khalifa/i, 'burj'], [/sequoia|secuoya|redwood/i, 'sequoia'], [/grain of (salt|sugar)|salt grain|grano de (sal|azucar)/i, 'cubo']];
+    [/\bmonedas?\b|\bmoedas?\b|\bcoins?\b/i, 'moneda'], [/eiffel/i, 'eiffel'], [/^(el )?angel( de la independencia)?$|angel de la independencia|monumento a la independencia/i, 'anjo'], [/obelisco|obelisk/i, 'obelisco'], [/colpatria/i, 'colpatria'], [/costanera/i, 'costanera'], [/burj khalifa/i, 'burj'], [/sequoia|secuoya|redwood/i, 'sequoia'], [/grain of (salt|sugar)|salt grain|grano de (sal|azucar)/i, 'cubo'], [/giant arc|arco gigante/i, 'arco']];
   function tipoDe(nome, tipo) {
     const n = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), a = POR_NOME.find(([re]) => re.test(n));
     return a ? a[1] : normTipo(tipo);
@@ -187,7 +187,7 @@
     const A = rgb(a), B = rgb(b);
     return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('').toUpperCase();
   }
-  const DIFUSO = { nebulosa: 1, galaxia: 1, aglomerado: 1, universo: 1, sistema: 1 };
+  const DIFUSO = { nebulosa: 1, galaxia: 1, aglomerado: 1, universo: 1, arco: 1, sistema: 1 };
   const suave = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * k * (k * (k * 6 - 15) + 10); };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -543,6 +543,17 @@
         const g = c.createRadialGradient(X, Y, 0, X, Y, r * 0.3);
         g.addColorStop(0, '#FFF6D0'); g.addColorStop(0.5, 'rgba(255,200,90,0.8)'); g.addColorStop(1, 'rgba(255,180,60,0)');
         c.fillStyle = g; circulo(X, Y, r * 0.3); c.fill();
+      } else if (tipo === 'arco') {   /* 28/12: o Giant Arc saia como esfera; e' uma faixa curva de galaxias, com a ponta a ponta = tamanho */
+        const R = rng(o.sem + 'arc'), a0 = 0.02 * Math.PI, a1 = 0.98 * Math.PI, esp = (u) => 0.03 + 0.1 * Math.sin(Math.PI * u);
+        const pt = (u, d) => { const a = a0 + (a1 - a0) * u, k = r * (0.93 + d * esp(u)); return [X + Math.cos(a) * k, Y + Math.sin(a) * k]; };
+        c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+        for (const [lw, cor, al] of [[0.3, '#F7931E', 0.1], [0.2, '#F7931E', 0.14], [0.1, '#FFC46B', 0.2]]) { c.strokeStyle = rgba(cor, al); c.lineWidth = r * lw; c.beginPath(); c.arc(X, Y, r * 0.93, a0, a1); c.stroke(); }
+        const nos = Array.from({ length: 120 }, (_, i) => pt((i + R()) / 120, R() * 2 - 1));
+        c.strokeStyle = rgba('#B7A6FF', 0.55); c.lineWidth = Math.max(0.6, r * 0.006); c.beginPath();
+        nos.forEach((p, i) => { for (const k of [1, 2, 4]) { const q = nos[i + k]; if (q) { c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); } } });
+        c.stroke();
+        nos.forEach((p, i) => { c.fillStyle = i % 4 ? '#F3ECFF' : '#FFD58A'; circulo(p[0], p[1], Math.max(0.8, r * (0.009 + 0.012 * R()))); c.fill(); });
+        c.restore();
       } else if (tipo === 'aglomerado' || tipo === 'universo') {
         const uni = tipo === 'universo';
         const R = rng(o.sem + 'w');
@@ -900,7 +911,7 @@
     }
     function superficieHex(o) {
       const pad = { terra: '#3F9E55', lua: '#C9CCD8', estrela: '#FFB52E', buraco_negro: '#050505', nebulosa: '#C93F8F', galaxia: '#2C4FA8',
-        aglomerado: '#241C5E', universo: '#170F45', sistema: '#1D2C7A', planeta: '#C8693A', gasoso: '#D9A066', aneis: '#D9A066' };
+        aglomerado: '#241C5E', universo: '#170F45', arco: '#2A1A66', sistema: '#1D2C7A', planeta: '#C8693A', gasoso: '#D9A066', aneis: '#D9A066' };
       return hex(o.tipo === 'terra' ? null : o.cor, pad[o.tipo] || '#8A90B0');
     }
 
