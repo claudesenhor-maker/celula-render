@@ -350,6 +350,18 @@
             add('caixa', es, [0.07, 0.018, l * 0.1], [0.13, 0.036, 0.075]); [-1, 0, 1].forEach((u) => add('cone', '#F4EFE2', [0.14, 0.015, l * 0.1 + u * 0.024], [0.012, 0.03, 0.012], [0, 0, -90]));
             add('cilindro', vd, [0.21, 0.36, l * 0.085], [0.025, 0.08, 0.025], [0, 0, -50]); add('esfera', es, [0.245, 0.33, l * 0.085], [0.025, 0.02, 0.02]); });
           for (let k = 0; k < 9; k++) add('cone', es, [0.24 - k * 0.085, 0.565 - Math.abs(k - 1.2) * 0.03 - (k > 5 ? (k - 5) * 0.035 : 0), 0], [0.035, 0.05, 0.018]); break; }
+        case 'sauropode': {   /* 29/12: Braquiosaurio saia como T-rex e Sauroposeidon como pessoa -- pescoco erguido, altura = 1, cabeca para a direita (eixo x) */
+          const vd = cor || '#6F7D5A', es = '#4A553B', ba = '#C4C8A6';
+          const fila = (n, pts, w0, w1) => { for (let k = 0; k < n; k++) { const u = k / (n - 1), v = 1 - u, w = w0 + (w1 - w0) * u;
+            const [x, y] = [0, 1].map((q) => v * v * pts[0][q] + 2 * u * v * pts[1][q] + u * u * pts[2][q]); add('esfera', vd, [x, y, 0], [w, w, w * 0.85]); } };
+          add('esfera', vd, [0, 0.41, 0], [0.56, 0.32, 0.27], [0, 0, 14]); add('esfera', ba, [0.01, 0.37, 0], [0.48, 0.26, 0.23], [0, 0, 14]);
+          fila(18, [[0.18, 0.47], [0.36, 0.55], [0.44, 0.92]], 0.22, 0.075); fila(26, [[-0.2, 0.38], [-0.45, 0.33], [-0.76, 0.12]], 0.2, 0.04);
+          add('esfera', vd, [0.47, 0.945, 0], [0.13, 0.095, 0.085]); add('esfera', vd, [0.535, 0.925, 0], [0.11, 0.055, 0.075]); add('esfera', es, [0.465, 0.985, 0], [0.06, 0.03, 0.05]);
+          add('caixa', es, [0.545, 0.912, 0], [0.085, 0.005, 0.072]);
+          [-1, 1].forEach((l) => { add('esfera', '#FFFFFF', [0.485, 0.957, l * 0.037], [0.024, 0.024, 0.014]); add('esfera', '#111111', [0.489, 0.957, l * 0.043], [0.013, 0.015, 0.008]);
+            [[0.17, 0.42, 0.5], [-0.17, 0.36, 0.42]].forEach(([x, y, h]) => { add('esfera', vd, [x, y - 0.03, l * 0.085], [0.17, 0.24, 0.11]); add('cilindro', vd, [x, h * 0.36, l * 0.09], [0.088, h * 0.72, 0.088]);
+              add('cilindro', es, [x, 0.02, l * 0.09], [0.1, 0.04, 0.1]); [-1, 0, 1].forEach((q) => add('esfera', '#EDE6D6', [x + 0.048, 0.018, l * 0.09 + q * 0.026], [0.018, 0.024, 0.018])); }); });
+          break; }
         case 'trem': {   // comprimento = 1: locomotiva + 2 vagoes com janelas e rodas
           [[0.33, '#E8473C'], [0, '#3E7CB1'], [-0.33, '#3E7CB1']].forEach(([x, c2], j) => {
             add('caixa', c2, [x, 0.07, 0], [0.31, 0.09, 0.08], null, 'metal'); add('caixa', '#DDE2E6', [x, 0.12, 0], [0.31, 0.012, 0.082], null, 'metal');
@@ -460,7 +472,7 @@
       return g;
     }
     const PELO_NOME_V7 = [[/monta[nñ]a\s*rusa|montanha[- ]russa|roller\s*coaster|kingda\s*ka/i, 'montanha_russa'], [/victoria\s+(boliviana|amaz)|vit[oó]ria[- ]r[eé]gia|water\s*lily|nen[uú]far/i, 'vitoria_regia'],
-      [/\bhoja\b|\bfolha\b|\bleaf\b/i, 'folha'], [/tibur[oó]n|tubar[aã]o|shark|megalod/i, 'tubarao'], [/dinosaur|dinossauro|t-?rex|tyrannosaur|braqui|brachio/i, 'dinossauro'],
+      [/\bhoja\b|\bfolha\b|\bleaf\b/i, 'folha'], [/tibur[oó]n|tubar[aã]o|shark|megalod/i, 'tubarao'], [/braqui|brachio|sauropos|sauropod|giraffatit|jirafatit|argentinosau|patagotit|diplodo|titanosau|apatosau|brontosau|dreadnough|supersau|mamenchi/i, 'sauropode'], [/dinosaur|dinossauro|t-?rex|tyrannosaur|tiranosaur/i, 'dinossauro'],
       [/\btren\b|\btrem\b|\btrain\b|\bmetr[oô]\b/i, 'trem'], [/pir[aá]mide|pyramid|kukulk|chich[eé]n|keops|\bgiza\b|\bguiza\b/i, 'piramide'], [/obelisco|obelisk|washington monument/i, 'obelisco'], [/latinoamericana/i, 'latino'], [/costanera/i, 'costanera'], [/estadio|est[aá]dio|stadium|cancha|campo de f[uú]tbol|football field|soccer field/i, 'estadio'],
       [/cami[oó]n|caminh[aã]o|\btruck\b/i, 'caminhao'], [/redwood|sequoia|secuoya|hyperion/i, 'arvore_gigante'], [/campana|\bsino\b|\bbell\b/i, 'sino'],
 [/saturno\s*v\b|saturn\s*v\b/i, 'saturno5'], [/burj/i, 'burj'], [/eiffel/i, 'eiffel'], [/empire state/i, 'empire'],
@@ -507,12 +519,13 @@
       // v3 (13/11): item CHATO (folha, espelho, pista, pegada) deitado no chao vira uma linha invisivel -- a comparacao
       // do titulo some. Ele fica EM PE, inclinado para a camera, como uma placa: a area aparece.
       const deitado = it.deitado === true || /acostad|deitad|lying down/i.test(String(it.nome || ''));   /* 27/12: "Tu acostado" e "el Cristo acostado" apareciam em pe */
+      if (v7 === 'baleia' && /parad[ao] (de|sobre|en) (la |su )?(cola|cauda)|\bvertical\b|standing on (its )?tail/i.test(String(it.nome || ''))) { const pe = new T.Group(); pe.add(g); g.rotation.z = Math.PI / 2; g = pe; }   /* 29/12: "Ballena azul parada de cola" aparecia deitada */
       if (deitado) {   /* de costas no chao: a altura vira comprimento (cabeca a esquerda), a frente olha para cima, centrado no lugar do item */
         const dg = new T.Group(), dg2 = new T.Group(); if (g.userData.rig) delete g.userData.rig; dg2.add(g); g.rotation.set(-Math.PI / 2, 0, 0); dg2.rotation.y = Math.PI / 2; dg.add(dg2);
         const bd = new T.Box3().setFromObject(dg); dg2.position.x -= (bd.min.x + bd.max.x) / 2; dg2.position.z -= (bd.min.z + bd.max.z) / 2; g = dg; }
       const b0 = new T.Box3().setFromObject(g), dx0 = b0.max.x - b0.min.x, dy0 = b0.max.y - b0.min.y, dz0 = b0.max.z - b0.min.z;
       if (!deitado && dy0 < 0.2 * Math.max(dx0, dz0) && dz0 > 0.12 * dx0) {   /* v11 (26/11): 0.3 deixava folha de palmeira (25 x 4 m) deitada -- linha sob a etiqueta */ const pe = new T.Group(); pe.add(g); g.rotation.x = Math.PI / 2 * 0.88; g = pe; g.userData.emPe = true; }
-      const b = new T.Box3().setFromObject(g), maior = v7 === 'piramide' && !deitado ? Math.max(1e-6, b.max.y - b.min.y) : Math.max(1e-6, b.max.y - b.min.y, b.max.x - b.min.x);   /* 28/12: o numero dito da piramide e' a altura; medida pela base ela saia mais baixa */
+      const b = new T.Box3().setFromObject(g), maior = (v7 === 'piramide' || (v7 === 'sauropode' && tam <= 20)) && !deitado ? Math.max(1e-6, b.max.y - b.min.y) : Math.max(1e-6, b.max.y - b.min.y, b.max.x - b.min.x);   /* 28/12: o numero dito da piramide e' a altura; medida pela base ela saia mais baixa */
       g.scale.multiplyScalar(tam / maior); g.position.y = -b.min.y * (tam / maior);
       const b2 = new T.Box3().setFromObject(g), alt = Math.max(1e-6, b2.max.y - b2.min.y), larg = Math.max(alt * 0.2, b2.max.x - b2.min.x);
       g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -520,7 +533,7 @@
       sc.add(g);
       const dzS = Math.max(alt * 0.12, Math.min(b2.max.z - b2.min.z, larg) * 0.75), sm = new T.Mesh(new T.CircleGeometry(0.5, 40), new T.MeshBasicMaterial({ map: texSombra(), transparent: true, depthWrite: false, opacity: 0.55, toneMapped: false, fog: false }));
       sm.rotation.x = -Math.PI / 2; sm.scale.set(larg * 1.35, dzS * 2.2, 1); sm.renderOrder = 3; sm.userData.sombra = true; sc.add(sm);
-      return { empilhado: !!baseP, nome: String(it.nome || 'item ' + (i + 1)).slice(0, 26), tam, alt, larg, prof: Math.max(1e-6, b2.max.z - b2.min.z), g, sm, s0: g.scale.clone(), y0: g.position.y, vivo: !deitado && (pronto || it.modelo) === 'pessoa', rig };
+      return { empilhado: !!baseP, nome: String(it.nome || 'item ' + (i + 1)).slice(0, 28), tam, alt, larg, prof: Math.max(1e-6, b2.max.z - b2.min.z), g, sm, s0: g.scale.clone(), y0: g.position.y, vivo: !deitado && !v7g && (pronto || it.modelo) === 'pessoa', rig };
     });
     // lado a lado, do menor para a direita, com um respiro proporcional
     let x = 0; itens.forEach((it, i) => { if (i) x += (itens[i - 1].larg + it.larg) * 0.5 + Math.max(itens[i - 1].larg, it.larg) * 0.12; it.x = x;   /* v11 (26/11): respiro 0.25->0.12 -- no quadro em pe a fileira larga encolhia os itens */ it.g.position.x = x; it.sm.position.set(x + it.larg * 0.08, it.alt * 0.002, 0); });
