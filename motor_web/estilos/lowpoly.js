@@ -1370,7 +1370,7 @@
       if (o.agua) {
         const n0 = o.agua.userData.nivel0;
         let nivel = n0 + Math.sin(t * 1.4) * 0.04;
-        if (acao === 'inunda') nivel = U.lerp(-0.6, 2.4, U.suave(k));
+        if (acao === 'inunda') { nivel = U.lerp(-0.6, /\bagua\b[^.]{0,20}\bcorre\b/i.test(String(cn.texto || '')) ? 0.8 : 2.4, U.suave(k)); if (!o.globo) nivel = Math.min(nivel, cam.position.y - 0.5); }   /* 28/12: no plano fechado a camera (2,18) ficava abaixo da agua (2,4) e a agua sumia, com a gente boiando no ar */
         if (acao === 'seca') nivel = U.lerp(1.3, -2.2, U.suave(U.clamp((k - 0.08) * 1.25, 0, 1)));
         if (acao === 'derrete') nivel = U.lerp(-0.6, 1.1, U.suave(k));
         o.agua.position.y = nivel - 2; o.agua.userData.nivel = nivel;
