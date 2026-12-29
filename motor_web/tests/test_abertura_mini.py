@@ -9,10 +9,8 @@ class T(unittest.TestCase):
         M._teste_abertura_mini(s)
         return s.get("sem_feed524")
 
-    def test_sorteio_estavel_e_equilibrado(self):
-        b = [self.braco(fila_id=str(i)) for i in range(400)]
-        self.assertEqual(b, [self.braco(fila_id=str(i)) for i in range(400)])
-        self.assertTrue(160 < sum(b) < 240)
+    def test_sorteio_encerrado_sempre_sem_a_abertura(self):   # 29/12 (conselho, MIN1)
+        self.assertTrue(all(self.braco(fila_id=str(i)) is True for i in range(400)))
 
     def test_so_o_mini_e_o_spec_manda(self):
         self.assertIsNone(self.braco(cell_id="outro"))
