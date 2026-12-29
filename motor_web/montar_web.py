@@ -671,8 +671,7 @@ def _teste_abertura_mini(spec):
     if spec.get("cell_id") != CANAL_MINI or spec.get("estilo") != "lowpoly":
         return
     if "sem_feed524" not in spec:
-        import hashlib
-        spec["sem_feed524"] = int(hashlib.sha1(str(spec.get("fila_id") or "").encode()).hexdigest(), 16) % 2 == 0
+        spec["sem_feed524"] = True   # 29/12 (conselho, MIN1): sorteio encerrado; com objeto solto 804 views (n=8), sem 1.140 (n=11)
     print(f"[web] teste ee3-mini-abertura: {'B sem' if spec['sem_feed524'] else 'A com'} a abertura T524")
 
 
