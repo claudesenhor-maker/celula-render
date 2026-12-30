@@ -1091,6 +1091,9 @@
 
     MEIA_GRAV = /gravedad[^.]{0,30}mitad|mitad de (la )?gravedad/i.test(String(spec.titulo || ''));
     spec.cenas.forEach((cn, i) => { cn.acaoV2 = acaoCoerente(cn, i, MINI_FIX ? PISTAS_MINI : null); cn.hudV2 = hudDaCena(cn); cn.tempoV2 = tempoDaCena(cn); });
+    /* 30/12: cada cena da enchente recomecava seca e subia ate' o peito, mesmo com a fala dizendo tornozelo, joelho ou 15 cm */
+    if (MINI_FIX) spec.cenas.forEach((cn, i) => { if (cn.acaoV2 !== 'inunda') return; const tx = String(cn.texto || '');
+      cn.aguaDe = i && spec.cenas[i - 1].acaoV2 === 'inunda' ? 0.3 : -0.6; cn.aguaAte = /tobillo/i.test(tx) ? 0.35 : /rodilla|cent[i\u00ed]metros|charco/i.test(tx) ? 0.6 : null; });
     const cenas = spec.cenas.map(montar);
 
     // T524: um insert do objeto real da primeira cena; a camera e fixa por 1,2 s.
@@ -1376,7 +1379,7 @@
       if (o.agua) {
         const n0 = o.agua.userData.nivel0;
         let nivel = n0 + Math.sin(t * 1.4) * 0.04;
-        if (acao === 'inunda') { nivel = U.lerp(-0.6, /\bagua\b[^.]{0,20}\bcorre\b/i.test(String(cn.texto || '')) ? 0.8 : 2.4, U.suave(k)); if (!o.globo) nivel = Math.min(nivel, cam.position.y - 0.5); }   /* 28/12: no plano fechado a camera (2,18) ficava abaixo da agua (2,4) e a agua sumia, com a gente boiando no ar */
+        if (acao === 'inunda') { nivel = U.lerp(cn.aguaDe != null ? cn.aguaDe : -0.6, cn.aguaAte != null ? cn.aguaAte : /\bagua\b[^.]{0,20}\bcorre\b/i.test(String(cn.texto || '')) ? 0.8 : 2.4, U.suave(k)); if (!o.globo) nivel = Math.min(nivel, cam.position.y - 0.5); }   /* 28/12: no plano fechado a camera (2,18) ficava abaixo da agua (2,4) e a agua sumia, com a gente boiando no ar */
         if (acao === 'seca') nivel = U.lerp(1.3, -2.2, U.suave(U.clamp((k - 0.08) * 1.25, 0, 1)));
         if (acao === 'derrete') nivel = U.lerp(-0.6, 1.1, U.suave(k));
         o.agua.position.y = nivel - 2; o.agua.userData.nivel = nivel;
