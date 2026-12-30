@@ -384,6 +384,37 @@
           comFachada(add('caixa_viva', vd, [0, 0.695, 0], [0.13, 0.09, 0.12], null, 'vidro'), pn, 5, 4, { vidro: vd, faixa: true });
           add('caixa', '#DDE3E6', [0, 0.655, 0], [0.2, 0.01, 0.18], null, 'metal'); add('caixa', '#DDE3E6', [0, 0.745, 0], [0.145, 0.012, 0.135], null, 'metal');
           add('caixa', '#8FA0AA', [0, 0.77, 0], [0.07, 0.04, 0.07], null, 'metal'); add('cilindro', '#D0564A', [0, 0.85, 0], [0.022, 0.12, 0.022], null, 'metal'); add('cilindro', '#E8ECEE', [0, 0.95, 0], [0.01, 0.1, 0.01], null, 'metal'); break; }
+        case 'crucero': {   /* 30/12: Symphony of the Seas saia como cargueiro. Casco branco, conveses com sacadas, toboagua, chamine */
+          add('caixa', '#F4F7FA', [0, 0.05, 0], [0.96, 0.08, 0.13], null, 'metal'); add('caixa', '#2F6FC4', [0, 0.018, 0], [0.95, 0.03, 0.132], null, 'metal');
+          add('cone', '#F4F7FA', [0.505, 0.055, 0], [0.07, 0.06, 0.13], [0, 0, -90], 'metal');
+          for (let k = 0; k < 6; k++) { const w = 0.86 - k * 0.03; add('caixa', k % 2 ? '#E3EAF0' : '#FFFFFF', [-0.03, 0.1 + k * 0.02, 0], [w, 0.02, 0.12], null, 'ceramica'); add('caixa', '#3C6E96', [-0.03, 0.1 + k * 0.02, 0.0605], [w - 0.03, 0.009, 0.002], null, 'vidro'); }
+          add('caixa', '#2C3A48', [0.385, 0.16, 0], [0.03, 0.02, 0.125], null, 'vidro'); add('caixa', '#38B6E0', [0.08, 0.212, 0], [0.2, 0.004, 0.06], null, 'vidro');
+          add('cilindro', '#2F6FC4', [-0.24, 0.245, 0], [0.05, 0.07, 0.05], [0, 0, 10], 'metal'); add('toro', '#F2B705', [-0.36, 0.235, 0], [0.06, 0.06, 0.06], [70, 0, 0]); add('esfera', '#DDE4EA', [0.3, 0.225, 0], [0.03, 0.03, 0.03], null, 'metal');
+          for (let k = 0; k < 9; k++) add('capsula', '#F28A2E', [-0.36 + k * 0.08, 0.085, 0.067], [0.012, 0.04, 0.012], [0, 0, 90]); break; }
+        case 'petrolero': {   /* 30/12: Seawise Giant saia como o Titanic. Casco baixo e comprido, conves com tubos, ponte na popa */
+          add('caixa', '#7A2E22', [0, 0.025, 0], [0.97, 0.05, 0.145], null, 'metal'); add('caixa', cor || '#2B3640', [0, 0.065, 0], [0.98, 0.035, 0.147], null, 'metal');
+          add('cone', cor || '#2B3640', [0.51, 0.06, 0], [0.045, 0.05, 0.145], [0, 0, -90], 'metal'); add('caixa', '#A4513F', [0.04, 0.085, 0], [0.86, 0.006, 0.135], null, 'metal');
+          [-0.02, 0, 0.02].forEach((z) => add('cilindro', '#D8DDE2', [0.08, 0.095, z], [0.008, 0.74, 0.008], [0, 0, 90], 'aco')); for (let k = 0; k < 7; k++) add('caixa', '#D8DDE2', [-0.24 + k * 0.105, 0.093, 0], [0.008, 0.012, 0.13], null, 'aco');
+          add('cilindro', '#E8B83A', [0.09, 0.13, 0.03], [0.008, 0.08, 0.008], null, 'metal'); add('cilindro', '#E8B83A', [0.09, 0.13, -0.03], [0.008, 0.08, 0.008], null, 'metal');
+          add('caixa', '#F4F7FA', [-0.4, 0.13, 0], [0.075, 0.09, 0.12], null, 'ceramica'); add('caixa', '#F4F7FA', [-0.39, 0.18, 0], [0.05, 0.02, 0.147], null, 'ceramica'); add('caixa', '#2C3A48', [-0.364, 0.18, 0], [0.003, 0.012, 0.14], null, 'vidro');
+          for (let k = 0; k < 3; k++) add('caixa', '#2C3A48', [-0.4, 0.105 + k * 0.022, 0.0605], [0.06, 0.007, 0.002], null, 'vidro'); add('cilindro', '#1C1C1C', [-0.455, 0.15, 0], [0.03, 0.11, 0.03], null, 'metal'); break; }
+        case 'locomotora': {   /* 30/12: 'Locomotora' saia como um trem inteiro de passageiros. Uma maquina so', comprimento = 1 */
+          const lc = cor || '#C0392B';
+          add('caixa', '#2A2D31', [0, 0.075, 0], [1, 0.035, 0.14], null, 'metal'); add('caixa', lc, [-0.09, 0.165, 0], [0.74, 0.145, 0.1], null, 'metal'); add('caixa', lc, [0.33, 0.185, 0], [0.14, 0.19, 0.138], null, 'metal'); add('caixa', lc, [0.445, 0.14, 0], [0.09, 0.1, 0.11], null, 'metal');
+          add('caixa', '#F2C230', [-0.09, 0.12, 0.0505], [0.74, 0.018, 0.002], null, 'metal'); add('caixa', '#24313E', [0.402, 0.23, 0], [0.004, 0.05, 0.11], null, 'vidro'); add('caixa', '#24313E', [0.33, 0.23, 0.0695], [0.09, 0.05, 0.003], null, 'vidro');
+          for (let k = 0; k < 9; k++) add('caixa', '#5E2019', [-0.41 + k * 0.075, 0.18, 0.0508], [0.045, 0.06, 0.002], null, 'metal'); for (let k = 0; k < 3; k++) add('cilindro', '#3A3F45', [-0.35 + k * 0.12, 0.245, 0], [0.07, 0.015, 0.07], null, 'metal');
+          add('caixa', '#3A3F45', [0.02, 0.045, 0], [0.22, 0.04, 0.1], null, 'metal'); add('esfera', '#FFF6C8', [0.492, 0.17, 0], [0.018, 0.018, 0.018]);
+          [-0.4, -0.31, -0.22, 0.22, 0.31, 0.4].forEach((x) => [-1, 1].forEach((sg) => { add('cilindro', '#1B1B1B', [x, 0.03, sg * 0.055], [0.06, 0.02, 0.06], [90, 0, 0], 'borracha'); add('cilindro', '#8A8F96', [x, 0.03, sg * 0.067], [0.03, 0.006, 0.03], [90, 0, 0], 'metal'); }));
+          add('caixa', '#8A8A8A', [0, 0.003, 0], [1.04, 0.006, 0.16]); break; }
+        case 'tren_carga': {   /* 30/12: trem de carga saia com vagoes de passageiros e janelas. Locomotiva + 9 vagoes (conteiner, minerio, tanque) */
+          const pal = ['#C0392B', '#2F6FC4', '#3E8A3A', '#E08A2E'], W = 0.094;
+          for (let j = 0; j < 10; j++) { const x = 0.45 - j * 0.1, tp = j % 3;
+            add('caixa', '#2A2D31', [x, 0.02, 0], [W, 0.007, 0.034], null, 'metal'); [-0.03, 0.03].forEach((d) => add('cilindro', '#1B1B1B', [x + d, 0.01, 0.015], [0.017, 0.006, 0.017], [90, 0, 0], 'borracha'));
+            if (j === 0) { add('caixa', '#F2B705', [x - 0.012, 0.043, 0], [0.066, 0.036, 0.028], null, 'metal'); add('caixa', '#F2B705', [x + 0.03, 0.047, 0], [0.022, 0.046, 0.034], null, 'metal'); add('caixa', '#24313E', [x + 0.0415, 0.058, 0], [0.002, 0.014, 0.028], null, 'vidro'); }
+            else if (tp === 1) [0, 1].forEach((q) => add('caixa', pal[(j + q) % 4], [x, 0.036 + q * 0.025, 0], [0.086, 0.024, 0.033], null, 'metal'));
+            else if (tp === 2) { add('caixa', '#7A5238', [x, 0.04, 0], [0.088, 0.033, 0.034], null, 'metal'); add('esfera', '#3A2A22', [x, 0.055, 0], [0.076, 0.022, 0.028], null, 'pedra'); }
+            else add('cilindro', '#C9D0D6', [x, 0.043, 0], [0.036, 0.088, 0.036], [0, 0, 90], 'metal'); }
+          add('caixa', '#8A8A8A', [0, 0.002, 0], [1.02, 0.004, 0.042]); break; }
         case 'costanera': {   /* 27/12: Gran Torre Costanera -- vidro que afina e coroa em grade */
           const vd = '#6FA6C8', pn = '#A9CBDD';
           for (let k = 0; k < 9; k++) { const f = 0.2 - 0.05 * Math.pow(k / 8, 1.6); comFachada(add('caixa_viva', vd, [0, (k + 0.5) * 0.1, 0], [f, 0.1, f], null, 'vidro'), pn, 7, 5, { vidro: vd, faixa: true }); }
@@ -473,12 +504,12 @@
     }
     const PELO_NOME_V7 = [[/monta[nñ]a\s*rusa|montanha[- ]russa|roller\s*coaster|kingda\s*ka/i, 'montanha_russa'], [/victoria\s+(boliviana|amaz)|vit[oó]ria[- ]r[eé]gia|water\s*lily|nen[uú]far/i, 'vitoria_regia'],
       [/\bhoja\b|\bfolha\b|\bleaf\b/i, 'folha'], [/tibur[oó]n|tubar[aã]o|shark|megalod/i, 'tubarao'], [/braqui|brachio|sauropos|sauropod|giraffatit|jirafatit|argentinosau|patagotit|diplodo|titanosau|apatosau|brontosau|dreadnough|supersau|mamenchi/i, 'sauropode'], [/dinosaur|dinossauro|t-?rex|tyrannosaur|tiranosaur/i, 'dinossauro'],
-      [/\btren\b|\btrem\b|\btrain\b|\bmetr[oô]\b/i, 'trem'], [/pir[aá]mide|pyramid|kukulk|chich[eé]n|keops|\bgiza\b|\bguiza\b/i, 'piramide'], [/obelisco|obelisk|washington monument/i, 'obelisco'], [/latinoamericana/i, 'latino'], [/costanera/i, 'costanera'], [/estadio|est[aá]dio|stadium|cancha|campo de f[uú]tbol|football field|soccer field/i, 'estadio'],
+      [/locomotora|locomotiva|locomotive/i, 'locomotora'], [/(tren|trem) (de carga|carguero|minero|m[a\u00e1]s largo|mais longo)|freight train/i, 'tren_carga'], [/\btren\b|\btrem\b|\btrain\b|\bmetr[oô]\b/i, 'trem'], [/pir[aá]mide|pyramid|kukulk|chich[eé]n|keops|\bgiza\b|\bguiza\b/i, 'piramide'], [/obelisco|obelisk|washington monument/i, 'obelisco'], [/latinoamericana/i, 'latino'], [/costanera/i, 'costanera'], [/estadio|est[aá]dio|stadium|cancha|campo de f[uú]tbol|football field|soccer field/i, 'estadio'],
       [/cami[oó]n|caminh[aã]o|\btruck\b/i, 'caminhao'], [/redwood|sequoia|secuoya|hyperion/i, 'arvore_gigante'], [/campana|\bsino\b|\bbell\b/i, 'sino'],
 [/saturno\s*v\b|saturn\s*v\b/i, 'saturno5'], [/burj/i, 'burj'], [/eiffel/i, 'eiffel'], [/empire state/i, 'empire'],
       [/\b(tierra|terra|earth|planeta tierra)\b/i, 'p_terra'], [/\b(sol|sun|el sol)\b/i, 'p_sol'], [/j[uú]piter/i, 'p_jupiter'], [/netuno|neptuno|neptune/i, 'p_netuno'],
       [/\b(luna|lua|moon)\b/i, 'p_lua'], [/merc[uú]rio|mercury/i, 'p_mercurio'], [/\bmarte\b|\bmars\b/i, 'p_marte'], [/\bsaturno\b|\bsaturn\b/i, 'p_saturno'],
-      [/elefante|elephant|mamut|mammoth/i, 'elefante'], [/ballena|baleia|whale/i, 'baleia'], [/titanic|seawise|crucero|transatl|cruise ship|ocean liner/i, 'titanic'], [/boeing|\b747\b|stratolaunch|avi[oó]n de pasajeros|jumbo/i, 'b747'],
+      [/elefante|elephant|mamut|mammoth/i, 'elefante'], [/ballena|baleia|whale/i, 'baleia'], [/seawise|petrolero|petroleiro|superpetr|\boil tanker|supertanker/i, 'petrolero'], [/crucero|cruise ship|cruzeiro|(symphony|icon|wonder|oasis|harmony|allure) of the seas/i, 'crucero'], [/titanic|transatl|ocean liner/i, 'titanic'], [/boeing|\b747\b|stratolaunch|avi[oó]n de pasajeros|jumbo/i, 'b747'],
       [/everest|olympus mons|ojos del salado|popocat|\bmonte\b|\bmount\b|kilimanjaro|aconcagua/i, 'everest'], [/(estatua|statue|est[aá]tua) (de la|of|da) (libertad|liberty|liberdade)/i, 'estatua_libertad'], [/madre patria|motherland|m[aã]e p[aá]tria/i, 'estatua_espada'], [/cristo roto/i, 'estatua_rota'], [/cristo/i, 'estatua'],
       [/\bvirgen\b|\bvirgem\b|\bvirgin\b|\bbuda\b|buddha|guan ?yin|estatua|statue|est[aá]tua|\bcoloso\b|colossus|moai|ushiku/i, 'estatua_pie'], [/\bcasa\b|\bhouse\b|\bhome\b/i, 'casa']];
     /* 23/12: no JS o \b trata letra com acento como separador -- 'Pan de Azucar' (com acento) casava com \bcar\b e virava carro. Compara o nome com e sem acento, sempre com a palavra inteira. */
@@ -498,12 +529,14 @@
       const v7 = modeloV7PeloNome(it.nome), v7g = v7 ? modeloV7(v7, cor) : null;
       const pronto = v7g ? null : modeloPeloNome(it.nome);   // 14/11: o nome manda sobre o `modelo` do roteiro
       /* 28/12: '3 Piramides del Sol' saia como UMA piramide gigante. Nome com numero + item de base no roteiro, com a conta fechada, vira torre de copias. */
-      const mPil = /^\s*(\d{1,3})\s+\S/.exec(String(it.nome || '')), nPil = mPil && v7 === 'piramide' ? Number(mPil[1]) : 0;
-      const baseP = nPil >= 2 && nPil <= 120 ? spec.itens.find((q) => q && q !== it && !/^\s*\d/.test(String(q.nome || '')) && modeloV7PeloNome(q.nome) === v7 && Math.abs(Number(q.tamanho_m) * nPil / tam - 1) < 0.03) : null;
+      const mPil = /^\s*(\d{1,3})\s+\S/.exec(String(it.nome || '')), nPil = mPil && (v7 === 'piramide' || v7 === 'costanera') ? Number(mPil[1]) : 0;
+      const baseP = nPil >= 2 && nPil <= 120 ? spec.itens.find((q) => q && q !== it && !/^\s*(?!1\s)\d/.test(String(q.nome || '')) && modeloV7PeloNome(q.nome) === v7 && Math.abs(Number(q.tamanho_m) * nPil / tam - 1) < 0.03) : null;
       if (baseP) {
         g = new T.Group();
         for (let k = 0; k < nPil; k++) {
-          if (nPil <= 13) { const u = modeloV7(v7, cor); u.position.y = k; g.add(u); }
+          if (v7 === 'costanera' && nPil > 4) {   /* 30/12: '8 Costaneras' saia como UMA torre gigante; cada copia vira 2 blocos de vidro e a coroa clara */
+            [[0.225, 0.45, 0.19, k % 2 ? '#5E97BC' : '#7FB4D2'], [0.675, 0.45, 0.165, k % 2 ? '#6FA6C8' : '#8FC0DA'], [0.95, 0.1, 0.14, '#F2F6F8']].forEach(([yy, hh, ll, c9]) => { const u = new T.Mesh(F.caixa(), M(c9)); u.position.set(0, k + yy, 0); u.scale.set(ll, hh, ll); g.add(u); }); }
+          else if (nPil <= 13) { const u = modeloV7(v7, cor); u.position.y = k; g.add(u); }
           else for (let q = 0; q < 3; q++) { const f = 1 - q / 3, u = new T.Mesh(F.caixa(), M(q % 2 ? '#CBA463' : corOk(it.cor, '#D9B26F'))); u.position.set(0, k + (q + 0.5) / 3, 0); u.scale.set(1.55 * f, 1 / 3, 1.55 * f); g.add(u); }
         }
       } else if (v7g) g = v7g;
@@ -525,7 +558,9 @@
         const bd = new T.Box3().setFromObject(dg); dg2.position.x -= (bd.min.x + bd.max.x) / 2; dg2.position.z -= (bd.min.z + bd.max.z) / 2; g = dg; }
       const b0 = new T.Box3().setFromObject(g), dx0 = b0.max.x - b0.min.x, dy0 = b0.max.y - b0.min.y, dz0 = b0.max.z - b0.min.z;
       if (!deitado && dy0 < 0.2 * Math.max(dx0, dz0) && dz0 > 0.12 * dx0) {   /* v11 (26/11): 0.3 deixava folha de palmeira (25 x 4 m) deitada -- linha sob a etiqueta */ const pe = new T.Group(); pe.add(g); g.rotation.x = Math.PI / 2 * 0.88; g = pe; g.userData.emPe = true; }
-      const b = new T.Box3().setFromObject(g), maior = (v7 === 'piramide' || (v7 === 'sauropode' && tam <= 20)) && !deitado ? Math.max(1e-6, b.max.y - b.min.y) : Math.max(1e-6, b.max.y - b.min.y, b.max.x - b.min.x);   /* 28/12: o numero dito da piramide e' a altura; medida pela base ela saia mais baixa */
+      /* 30/12: o numero da montanha e' a altura; medida pela base larga ela saia mais baixa que o predio menor, e dois vulcoes parecidos com alturas trocadas */
+      const MONTANHA = v7 === 'everest' || (!v7g && !pronto && String(it.modelo || '') === 'montanha');
+      const b = new T.Box3().setFromObject(g), maior = (v7 === 'piramide' || MONTANHA || (v7 === 'sauropode' && tam <= 20)) && !deitado ? Math.max(1e-6, b.max.y - b.min.y) : Math.max(1e-6, b.max.y - b.min.y, b.max.x - b.min.x);   /* 28/12: o numero dito da piramide e' a altura; medida pela base ela saia mais baixa */
       g.scale.multiplyScalar(tam / maior); g.position.y = -b.min.y * (tam / maior);
       const b2 = new T.Box3().setFromObject(g), alt = Math.max(1e-6, b2.max.y - b2.min.y), larg = Math.max(alt * 0.2, b2.max.x - b2.min.x);
       g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });

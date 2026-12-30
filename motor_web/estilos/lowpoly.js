@@ -92,6 +92,7 @@
     corre: /\b(run(s|ning)?|flee\w*|escap(a|as|an|ar|es|e)|huy\w*|huir|corre(s|n|r|mos)?|corriendo|corras?|corran)\b/i,
     vento: new RegExp(PISTAS_BASE.vento.source + '|\\b(viento\\w*|brisa\\w*|r\u00e1faga\\w*|rafaga\\w*)', 'i'),
   });
+  let MEIA_GRAV = false;
   function acaoCoerente(cn, i, PISTAS_X) {
     const PISTAS = PISTAS_X || PISTAS_BASE;
     const txt = String(cn.texto || ''), pedida = cn.acao || 'mostra';
@@ -100,6 +101,10 @@
     if (PISTAS_X && pedida === 'inunda' && /\b(agua|mar|marea|r[ií]o)\b[^.]{0,30}\b(llega|sube|entra|cubre|tapa|invade|desborda)\b/i.test(txt)) return pedida;   /* 26/12: so' confirma o pedido; 'el agua te llega a la puerta' saia com a rua seca */
     if (PISTAS_X && pedida === 'inunda' && /\bagua\b[^.]{0,20}\bcorre\b[^.]{0,20}\b(calles?|banqueta|patio)\b/i.test(txt)) return pedida;   /* 28/12: 'el agua corre por toda la calle' virava gente correndo na rua seca */
     if (PISTAS_X && pedida === 'chove' && /\b(gotas?|gotitas?|granizo\w*|paraguas|tormentas?)\b/i.test(txt)) return pedida;   /* 28/12: so' confirma o pedido; 'las gotas te pican' e 'tu paraguas truena' saiam sem chuva e com sol */
+    /* 30/12: 'te llega a las rodillas', 'tu carro flota' e 'el agua te roba calor' saiam com a rua seca no video da enchente; so' confirma o pedido */
+    if (PISTAS_X && pedida === 'inunda' && /\b(agua|charcos?|corriente|tobillos?|rodillas?|flota\w*)\b/i.test(txt) && !/\bsin (agua|lluvias?)\b|\bvasos?\b|\bbeb\w*/i.test(txt)) return pedida;
+    /* 30/12: 'todo pesa la mitad y casi flotas' saia com a gente parada no chao; so' confirma o pedido */
+    if (PISTAS_X && pedida === 'gravidade_zero' && /\b(flot\w*|gravedad|pesa[ns]?|salt\w*|sangre)\b/i.test(txt)) return pedida;
     // a primeira pista que bate, na ordem de PISTAS (do mais especifico ao geral)
     for (const a of Object.keys(PISTAS)) {
       if (PISTAS[a].test(txt)) {
@@ -1084,6 +1089,7 @@
       return o;
     }
 
+    MEIA_GRAV = /gravedad[^.]{0,30}mitad|mitad de (la )?gravedad/i.test(String(spec.titulo || ''));
     spec.cenas.forEach((cn, i) => { cn.acaoV2 = acaoCoerente(cn, i, MINI_FIX ? PISTAS_MINI : null); cn.hudV2 = hudDaCena(cn); cn.tempoV2 = tempoDaCena(cn); });
     const cenas = spec.cenas.map(montar);
 
@@ -1422,7 +1428,8 @@
         }
         if (acao === 'cresce' && j === 0) p.scale.setScalar(U.lerp(1, 3.2, U.saida(k)));
         if (acao === 'encolhe' && j === 0) p.scale.setScalar(U.lerp(1, 0.22, U.saida(k)));
-        if (acao === 'gravidade_zero') { y += U.saida(k) * (2.2 + j * 0.5); p.rotation.x = 0.3 * Math.sin(t * 0.7 + j) * U.saida(k); p.rotation.z = 0.22 * Math.sin(t * 0.5 + j * 2) * U.saida(k); }   /* v11: balanca no ar (girava sem parar) */
+        if (acao === 'gravidade_zero' && MEIA_GRAV) { y += Math.abs(Math.sin(local * 1.5 + j * 0.8)) * 1.5; }   /* 30/12: gravidade pela metade = saltos altos e lentos, sem voar */
+        else if (acao === 'gravidade_zero') { y += U.saida(k) * (2.2 + j * 0.5); p.rotation.x = 0.3 * Math.sin(t * 0.7 + j) * U.saida(k); p.rotation.z = 0.22 * Math.sin(t * 0.5 + j * 2) * U.saida(k); }   /* v11: balanca no ar (girava sem parar) */
         if (acao === 'para_de_girar' && k > 0.3) { x += (k - 0.3) * 3.2; p.rotation.z = -0.6 * U.saida((k - 0.3) / 0.7); }
         if (acao === 'vento') { x += Math.sin(t * 3 + j) * 0.05 + 0.25; p.rotation.z = -0.25; }
         if (acao === 'inunda' && o.agua) y = Math.max(y, o.agua.userData.nivel - 1.4);
