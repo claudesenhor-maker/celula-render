@@ -1410,7 +1410,7 @@
         for (let j = 0; j < a.array.length; j++) a.array[j] = c0[j] + (alvo[j % 3] - c0[j]) * q * 0.85;
         a.needsUpdate = true;
       }
-      o.carros.forEach((m, j) => { const a = (t * 0.25 + j / 4) * Math.PI * 2 * (acao === 'para_de_girar' ? 0.3 : 1), d = RAIO - 1.4; m.position.set(Math.cos(a) * d, (o.terreno ? o.terreno.userData.alt(Math.cos(a) * d, Math.sin(a) * d) : 0) + (acao === 'gravidade_zero' ? U.saida(k) * (2 + j) : 0), Math.sin(a) * d); m.rotation.y = -a; if (acao === 'inunda' && o.agua) m.position.y = Math.max(m.position.y, o.agua.userData.nivel - 0.1); });
+      o.carros.forEach((m, j) => { const a = (t * 0.25 + j / 4) * Math.PI * 2 * (acao === 'para_de_girar' ? 0.3 : 1), d = RAIO - 1.4; m.position.set(Math.cos(a) * d, (o.terreno ? o.terreno.userData.alt(Math.cos(a) * d, Math.sin(a) * d) : 0) + (acao === 'gravidade_zero' && !MEIA_GRAV ? U.saida(k) * (2 + j) : 0), Math.sin(a) * d); m.rotation.y = -a; if (acao === 'inunda' && o.agua) m.position.y = Math.max(m.position.y, o.agua.userData.nivel - 0.1); });
       o.nuvens.forEach((n, j) => { const u = n.userData, a = u.a + t * (acao === 'vento' ? 0.6 : 0.05); n.position.set(Math.cos(a) * u.d, u.h, Math.sin(a) * u.d - 2); n.visible = (acao !== 'estiagem' || k < 0.4 + j * 0.1) && cam0 !== 'sobrevoo' && o.hora !== 'noite' && acao !== 'aurora' && acao !== 'noite_eterna'; });
       // ---- pessoas
       const [mh, mf] = MODO[acao] || ['parado', 'parado'];
@@ -1428,7 +1428,7 @@
         }
         if (acao === 'cresce' && j === 0) p.scale.setScalar(U.lerp(1, 3.2, U.saida(k)));
         if (acao === 'encolhe' && j === 0) p.scale.setScalar(U.lerp(1, 0.22, U.saida(k)));
-        if (acao === 'gravidade_zero' && MEIA_GRAV) { y += Math.abs(Math.sin(local * 1.5 + j * 0.8)) * 1.5; }   /* 30/12: gravidade pela metade = saltos altos e lentos, sem voar */
+        if (acao === 'gravidade_zero' && MEIA_GRAV) { y += Math.abs(Math.sin(local * 1.5 + j * 0.8)) * 1.0; }   /* 30/12: gravidade pela metade = saltos altos e lentos, sem voar */
         else if (acao === 'gravidade_zero') { y += U.saida(k) * (2.2 + j * 0.5); p.rotation.x = 0.3 * Math.sin(t * 0.7 + j) * U.saida(k); p.rotation.z = 0.22 * Math.sin(t * 0.5 + j * 2) * U.saida(k); }   /* v11: balanca no ar (girava sem parar) */
         if (acao === 'para_de_girar' && k > 0.3) { x += (k - 0.3) * 3.2; p.rotation.z = -0.6 * U.saida((k - 0.3) / 0.7); }
         if (acao === 'vento') { x += Math.sin(t * 3 + j) * 0.05 + 0.25; p.rotation.z = -0.25; }
