@@ -107,6 +107,8 @@
     if (PISTAS_X && pedida === 'inunda' && /\b(agua|charcos?|corriente|tobillos?|rodillas?|flota\w*)\b/i.test(txt) && !/\bsin (agua|lluvias?)\b|\bvasos?\b|\bbeb\w*/i.test(txt)) return pedida;
     /* 30/12: 'todo pesa la mitad y casi flotas' saia com a gente parada no chao; so' confirma o pedido */
     if (PISTAS_X && pedida === 'gravidade_zero' && /\b(flot\w*|gravedad|pesa[ns]?|salt\w*|sangre)\b/i.test(txt)) return pedida;
+    /* 31/12: 'el aire ya no guarda el calor', 'tiemblas' e '18 grados bajo cero' viravam a cena de calor (chao laranja e suor); so' confirma o pedido */
+    if (PISTAS_X && pedida === 'congela' && /\b(fr[ií]o|fr[ií]a|hielo|helad\w*|hela|nieve|nevad\w*|escarcha|enfr[ií]\w*|entum\w*|tiembl\w*|tirit\w*|bajo cero|(pierde|escapa|guarda|retiene)\w* (el |tu |su )?calor|calor\b[^.]{0,30}\b(escapa|pierde|va))\b/i.test(txt)) return pedida;
     // a primeira pista que bate, na ordem de PISTAS (do mais especifico ao geral)
     for (const a of Object.keys(PISTAS)) {
       if (a === 'seca' && secaCorpo) continue;
@@ -666,8 +668,22 @@
         casa: () => casa(), predio: () => predio(1.2, 3, 1.2, '#C9B79C', r), carro: () => carro('#E2574C'), nuvem: () => nuvem(r),
         pinguim: () => pinguim(), peixe: () => peixe(), vulcao: () => vulcao(r), gelo: () => gelo() }[nome] || (() => null))();
     }
+    /* 31/12: no video da mochila ela saia parada no chao, ao lado de quem 'carga la mochila en un solo hombro'. Com mochila e carregar no titulo,
+       o motor veste a mochila no protagonista em todas as cenas (alca num ombro so' quando o texto diz) e ignora a mochila solta da IA. */
+    const TXT_MOCHILA = [spec.titulo, spec.pergunta].concat((spec.cenas || []).map((x) => x && x.texto)).join(' ');
+    const COM_MOCHILA = MINI_FIX && /\bmochila\b/i.test(String(spec.titulo || '') + ' ' + String(spec.pergunta || '')) && /\b(carg\w*|llev\w*|pes\w*|hombros?|espalda)\b/i.test(TXT_MOCHILA);
+    const UM_OMBRO = /\b(un (solo )?(hombro|lado)|mismo (hombro|lado))\b/i.test(TXT_MOCHILA);
+    function vestirMochila(p) {
+      const tr = p && p.userData && p.userData.tronco; if (!tr || tr.userData.mochila) return;
+      const g = new T.Group(), lado = UM_OMBRO ? 0.13 : 0;
+      const peca = (geo, cor, x, y, z, sx, sy, sz, rx) => { const m = new T.Mesh(geo, M(cor)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); if (rx) m.rotation.x = rx; g.add(m); return m; };
+      peca(caixaGeo(1, 1, 1), '#D9482B', lado, 0.36, -0.43, 0.56, 0.68, 0.3); peca(caixaGeo(1, 1, 1), '#B5371F', lado, 0.22, -0.61, 0.42, 0.3, 0.1);
+      peca(caixaGeo(1, 1, 1), '#F2B705', lado, 0.33, -0.665, 0.3, 0.03, 0.02); peca(caixaGeo(1, 1, 1), '#B5371F', lado, 0.71, -0.42, 0.5, 0.06, 0.26);
+      (UM_OMBRO ? [0.27] : [-0.25, 0.25]).forEach((x) => { peca(caixaGeo(1, 1, 1), '#7A2414', x, 0.5, 0.255, 0.1, 0.5, 0.05, -0.12); peca(caixaGeo(1, 1, 1), '#7A2414', x, 0.76, -0.02, 0.1, 0.05, 0.56); peca(caixaGeo(1, 1, 1), '#7A2414', x, 0.24, 0.02, 0.1, 0.05, 0.52); });
+      tr.add(g); tr.userData.mochila = g;
+    }
     function montarCriados(cn, idx, o, r) {
-      const lista = Array.isArray(cn.criar) ? cn.criar.slice(0, 12) : [];
+      const lista = (Array.isArray(cn.criar) ? cn.criar.slice(0, 12) : []).filter((d) => !(COM_MOCHILA && d && !d.modelo && Array.isArray(d.partes)));
       o.criados = [];
       lista.forEach((d, j) => {
         try {
@@ -1062,6 +1078,7 @@
       montarCriados(cn, idx, o, r);
       // v11: quem atua (protagonista ou a pessoa criada pela IA), para onde ele aponta (o objeto da cena) e o infografico com o boneco no canto
       o.prot = o.gente[0] || o.criados.find((g) => g.userData.ehPessoa) || null;
+      if (COM_MOCHILA && o.prot) vestirMochila(o.prot);
       o.afunda = !!(o.poca && o.prot);
       /* MINI_FIX (D3): objeto criado que ocupa o lugar do protagonista (a mesa em z=1,6 cortava o boneco na cintura) vai para
          tras dele; figurante dentro de um objeto vai para o lado. */

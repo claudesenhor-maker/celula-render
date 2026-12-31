@@ -422,6 +422,33 @@
             else if (tp === 2) { add('caixa', '#7A5238', [x, 0.04, 0], [0.088, 0.033, 0.034], null, 'metal'); add('esfera', '#3A2A22', [x, 0.055, 0], [0.076, 0.022, 0.028], null, 'pedra'); }
             else add('cilindro', '#C9D0D6', [x, 0.043, 0], [0.036, 0.088, 0.036], [0, 0, 90], 'metal'); }
           add('caixa', '#8A8A8A', [0, 0.002, 0], [1.02, 0.004, 0.042]); break; }
+        /* 31/12: as igrejas (Catedral de Mexico, Lujan, Manizales, Voto Nacional, Maringa) saiam como torre de 4 pernas. Altura = 1, frente em +z */
+        case 'iglesia': case 'igl_domo': case 'igl_gemelas': case 'igl_agujas': {
+          const pd = cor || '#CFC4AE', pe = '#8C8272', te = '#7A4A3A', vi = '#3A5C86';
+          const cruz = (x, y, z, h) => { add('caixa', '#E8C25A', [x, y + h / 2, z], [h * 0.14, h, h * 0.14], null, 'metal'); add('caixa', '#E8C25A', [x, y + h * 0.68, z], [h * 0.6, h * 0.14, h * 0.14], null, 'metal'); };
+          const torreI = (x, z, l, hc, hp) => { add('caixa', pd, [x, hc / 2, z], [l, hc, l], null, 'pedra'); [0.36, 0.68, 0.995].forEach((f) => add('caixa', pe, [x, hc * f, z], [l * 1.1, 0.012, l * 1.1], null, 'pedra'));
+            [0.52, 0.84].forEach((f) => [[0, 1], [1, 0], [-1, 0]].forEach(([a, b]) => add('caixa', '#2B2F36', [x + a * l * 0.5, hc * f, z + b * l * 0.5], [a ? 0.004 : l * 0.34, hc * 0.17, b ? 0.004 : l * 0.34])));
+            if (hp) { add('piramide', pe, [x, hc + hp / 2, z], [l * 0.84, hp, l * 0.84], [0, 45, 0], 'pedra'); [-1, 1].forEach((a) => add('cone', pe, [x + a * l * 0.42, hc + hp * 0.13, z + l * 0.42], [l * 0.2, hp * 0.26, l * 0.2], null, 'pedra')); } };
+          const nave = (w, h, tel, d) => { add('caixa', pd, [0, h / 2, -d / 2], [w, h, d], null, 'pedra'); add('caixa', te, [0, h, -d / 2], [w * 0.72, w * 0.72, d * 0.99], [0, 0, 45]); if (tel) for (let k = 0; k < 4; k++) [-1, 1].forEach((l) => add('caixa', vi, [l * w * 0.502, h * 0.55, -d * (0.2 + k * 0.2)], [0.004, h * 0.45, d * 0.08], null, 'vidro')); };
+          const porta = (x, z, w, h) => { add('caixa', '#4A2E1E', [x, h / 2, z], [w, h, 0.008], null, 'madeira'); add('cilindro', '#4A2E1E', [x, h, z], [w, 0.008, w], [90, 0, 0], 'madeira'); };
+          if (nome === 'igl_domo') {   /* baixa e larga: duas torres com sino e a cupula */
+            nave(0.62, 0.5, false, 0.85); add('caixa', pd, [0, 0.31, 0.02], [0.5, 0.62, 0.08], null, 'pedra'); [-0.45, 0.45].forEach((x) => { torreI(x, 0, 0.27, 0.8, 0); add('meia_esfera', pe, [x, 0.8, 0], [0.24, 0.26, 0.24], null, 'pedra'); cruz(x, 0.92, 0, 0.08); });
+            add('cilindro', pd, [0, 0.66, -0.5], [0.26, 0.16, 0.26], null, 'pedra'); add('meia_esfera', '#C9A24A', [0, 0.73, -0.5], [0.28, 0.28, 0.28], null, 'ceramica'); [-0.16, 0, 0.16].forEach((x) => porta(x, 0.063, 0.085, x ? 0.16 : 0.22)); add('cilindro', '#F4F1E6', [0, 0.5, 0.064], [0.1, 0.008, 0.1], [90, 0, 0]);
+          } else if (nome === 'igl_gemelas') {   /* neogotica: duas agulhas iguais, rosacea e arcos */
+            nave(0.25, 0.34, true, 0.6); add('caixa', pd, [0, 0.24, 0.0], [0.2, 0.48, 0.1], null, 'pedra'); add('piramide', pe, [0, 0.53, 0], [0.17, 0.12, 0.07], [0, 45, 0], 'pedra');
+            [-0.155, 0.155].forEach((x) => { torreI(x, 0, 0.13, 0.6, 0.36); cruz(x, 0.945, 0, 0.055); }); [-0.062, 0, 0.062].forEach((x) => porta(x, 0.054, 0.042, x ? 0.08 : 0.115)); add('cilindro', vi, [0, 0.31, 0.052], [0.12, 0.008, 0.12], [90, 0, 0], 'vidro'); add('toro', pe, [0, 0.31, 0.054], [0.14, 0.14, 0.05], null, 'pedra');
+          } else if (nome === 'igl_agujas') {   /* uma agulha central muito alta e quatro menores nos cantos */
+            nave(0.34, 0.27, true, 0.6); [[-0.17, 0.02], [0.17, 0.02], [-0.17, -0.58], [0.17, -0.58]].forEach(([x, z]) => { torreI(x, z, 0.085, 0.4, 0.2); }); torreI(0, -0.26, 0.17, 0.62, 0.33); cruz(0, 0.94, -0.26, 0.06);
+            add('caixa', pd, [0, 0.17, 0.03], [0.26, 0.34, 0.06], null, 'pedra'); [-0.08, 0, 0.08].forEach((x) => porta(x, 0.063, 0.05, x ? 0.1 : 0.14)); add('cilindro', vi, [0, 0.25, 0.062], [0.08, 0.008, 0.08], [90, 0, 0], 'vidro');
+          } else {   /* igreja comum: nave e uma torre com sino */
+            nave(0.34, 0.32, true, 0.6); torreI(0, 0.04, 0.19, 0.62, 0.3); cruz(0, 0.915, 0.04, 0.085); porta(0, 0.137, 0.08, 0.13); add('cilindro', '#F4F1E6', [0, 0.27, 0.137], [0.09, 0.008, 0.09], [90, 0, 0]);
+          } break; }
+        case 'igl_cono': {   /* catedral de Maringa: cone liso de concreto, janelas estreitas e a cruz no topo */
+          const pd = cor || '#E6E6E0';
+          add('cone', pd, [0, 0.46, 0], [0.42, 0.92, 0.42], null, 'pedra'); add('cilindro', '#BDBDB6', [0, 0.012, 0], [0.5, 0.024, 0.5], null, 'pedra');
+          for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; add('caixa', '#3A5C86', [Math.sin(a) * 0.176, 0.14, Math.cos(a) * 0.176], [0.02, 0.17, 0.008], [0, (a * 180) / Math.PI, 0], 'vidro'); }
+          for (let k = 0; k < 3; k++) add('cone', '#D2D2CA', [Math.sin(k * 2.09) * 0.2, 0.06, Math.cos(k * 2.09) * 0.2], [0.12, 0.12, 0.12], null, 'pedra');
+          add('caixa', '#3A3A3A', [0, 0.045, 0.205], [0.06, 0.09, 0.02]); add('caixa', '#8A8F96', [0, 0.95, 0], [0.01, 0.1, 0.01], null, 'metal'); add('caixa', '#8A8F96', [0, 0.968, 0], [0.05, 0.01, 0.01], null, 'metal'); break; }
         case 'costanera': {   /* 27/12: Gran Torre Costanera -- vidro que afina e coroa em grade */
           const vd = '#6FA6C8', pn = '#A9CBDD';
           for (let k = 0; k < 9; k++) { const f = 0.2 - 0.05 * Math.pow(k / 8, 1.6); comFachada(add('caixa_viva', vd, [0, (k + 0.5) * 0.1, 0], [f, 0.1, f], null, 'vidro'), pn, 7, 5, { vidro: vd, faixa: true }); }
@@ -509,7 +536,9 @@
       }
       return g;
     }
-    const PELO_NOME_V7 = [[/monta[nñ]a\s*rusa|montanha[- ]russa|roller\s*coaster|kingda\s*ka/i, 'montanha_russa'], [/victoria\s+(boliviana|amaz)|vit[oó]ria[- ]r[eé]gia|water\s*lily|nen[uú]far/i, 'vitoria_regia'],
+    const PELO_NOME_V7 = [[/maring[a\u00e1]/i, 'igl_cono'], [/manizales|(catedral|cathedral) (de )?(colonia|ulm|cologne)|sagrada familia/i, 'igl_agujas'], [/(bas[i\u00ed]lica|iglesia|catedral)[^|]*(luj[a\u00e1]n|la plata|zamora|quito)|^argentina: luj[a\u00e1]n|voto nacional|notre[- ]dame/i, 'igl_gemelas'],
+      [/m[e\u00e9]xico: catedral|catedral (metropolitana|de m[e\u00e9]xico)|bas[i\u00ed]lica de san pedro/i, 'igl_domo'], [/\biglesia\b|\bigreja\b|\bchurch\b|catedral|cathedral|bas[i\u00ed]lica\b|santuario/i, 'iglesia'],
+      [/monta[nñ]a\s*rusa|montanha[- ]russa|roller\s*coaster|kingda\s*ka/i, 'montanha_russa'], [/victoria\s+(boliviana|amaz)|vit[oó]ria[- ]r[eé]gia|water\s*lily|nen[uú]far/i, 'vitoria_regia'],
       [/\bhoja\b|\bfolha\b|\bleaf\b/i, 'folha'], [/tibur[oó]n|tubar[aã]o|shark|megalod/i, 'tubarao'], [/braqui|brachio|sauropos|sauropod|giraffatit|jirafatit|argentinosau|patagotit|diplodo|titanosau|apatosau|brontosau|dreadnough|supersau|mamenchi/i, 'sauropode'], [/dinosaur|dinossauro|t-?rex|tyrannosaur|tiranosaur/i, 'dinossauro'],
       [/locomotora|locomotiva|locomotive/i, 'locomotora'], [/(tren|trem) (de carga|carguero|minero|m[a\u00e1]s largo|mais longo)|freight train/i, 'tren_carga'], [/\btren\b|\btrem\b|\btrain\b|\bmetr[oô]\b/i, 'trem'], [/pir[aá]mide|pyramid|kukulk|chich[eé]n|keops|\bgiza\b|\bguiza\b/i, 'piramide'], [/obelisco|obelisk|washington monument/i, 'obelisco'], [/[a\u00e1]ngel de la independencia|columna de la independencia|^\s*(?!l[oa]s\s)(\S+\s+)?[a\u00e1]ngeles\b/i, 'angel_indep'], [/latinoamericana/i, 'latino'], [/costanera/i, 'costanera'], [/estadio|est[aá]dio|stadium|cancha|campo de f[uú]tbol|football field|soccer field/i, 'estadio'],
       [/cami[oó]n|caminh[aã]o|\btruck\b/i, 'caminhao'], [/redwood|sequoia|secuoya|hyperion/i, 'arvore_gigante'], [/campana|\bsino\b|\bbell\b/i, 'sino'],
@@ -571,7 +600,7 @@
       if (!deitado && dy0 < 0.2 * Math.max(dx0, dz0) && dz0 > 0.12 * dx0) {   /* v11 (26/11): 0.3 deixava folha de palmeira (25 x 4 m) deitada -- linha sob a etiqueta */ const pe = new T.Group(); pe.add(g); g.rotation.x = Math.PI / 2 * 0.88; g = pe; g.userData.emPe = true; }
       /* 30/12: o numero da montanha e' a altura; medida pela base larga ela saia mais baixa que o predio menor, e dois vulcoes parecidos com alturas trocadas */
       const MONTANHA = v7 === 'everest' || (!v7g && !pronto && String(it.modelo || '') === 'montanha');
-      const b = new T.Box3().setFromObject(g), maior = (v7 === 'piramide' || MONTANHA || (v7 === 'sauropode' && tam <= 20)) && !deitado ? Math.max(1e-6, b.max.y - b.min.y) : Math.max(1e-6, b.max.y - b.min.y, b.max.x - b.min.x);   /* 28/12: o numero dito da piramide e' a altura; medida pela base ela saia mais baixa */
+      const b = new T.Box3().setFromObject(g), maior = (v7 === 'piramide' || /^igl/.test(v7 || '') || MONTANHA || (v7 === 'sauropode' && tam <= 20)) && !deitado ? Math.max(1e-6, b.max.y - b.min.y) : Math.max(1e-6, b.max.y - b.min.y, b.max.x - b.min.x);   /* 28/12: o numero dito da piramide e' a altura; medida pela base ela saia mais baixa */
       g.scale.multiplyScalar(tam / maior); g.position.y = -b.min.y * (tam / maior);
       const b2 = new T.Box3().setFromObject(g), alt = Math.max(1e-6, b2.max.y - b2.min.y), larg = Math.max(alt * 0.2, b2.max.x - b2.min.x);
       g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
