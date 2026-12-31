@@ -96,7 +96,9 @@
   function acaoCoerente(cn, i, PISTAS_X) {
     const PISTAS = PISTAS_X || PISTAS_BASE;
     const txt = String(cn.texto || ''), pedida = cn.acao || 'mostra';
-    if (NEUTRAS[pedida] || (PISTAS[pedida] && PISTAS[pedida].test(txt))) return pedida;
+    /* 31/12: 'se te seca la boca' virava 'seca' (o mar secando) e alagava a rua; secura do corpo nao e' o mar */
+    const secaCorpo = !!PISTAS_X && /\b(boca|garganta|piel|labios?|lengua|ojos?|saliva|nariz|cabello|pelo)\b/i.test(txt) && !/\b(mar|mares|oc[e\u00e9]anos?|r[i\u00ed]os?|lagos?|presas?)\b/i.test(txt);
+    if (NEUTRAS[pedida] || (PISTAS[pedida] && PISTAS[pedida].test(txt) && !(secaCorpo && pedida === 'seca'))) return pedida;
     if (PISTAS_X && pedida === 'incendio' && /\b(fuego\w*|humo\b|llamas?\b|llamarada\w*)/i.test(txt)) return pedida;   /* so' confirma o pedido: 'no hay humo' nao pode inventar incendio */
     if (PISTAS_X && pedida === 'inunda' && /\b(agua|mar|marea|r[ií]o)\b[^.]{0,30}\b(llega|sube|entra|cubre|tapa|invade|desborda)\b/i.test(txt)) return pedida;   /* 26/12: so' confirma o pedido; 'el agua te llega a la puerta' saia com a rua seca */
     if (PISTAS_X && pedida === 'inunda' && /\bagua\b[^.]{0,20}\bcorre\b[^.]{0,20}\b(calles?|banqueta|patio)\b/i.test(txt)) return pedida;   /* 28/12: 'el agua corre por toda la calle' virava gente correndo na rua seca */
@@ -107,6 +109,7 @@
     if (PISTAS_X && pedida === 'gravidade_zero' && /\b(flot\w*|gravedad|pesa[ns]?|salt\w*|sangre)\b/i.test(txt)) return pedida;
     // a primeira pista que bate, na ordem de PISTAS (do mais especifico ao geral)
     for (const a of Object.keys(PISTAS)) {
+      if (a === 'seca' && secaCorpo) continue;
       if (PISTAS[a].test(txt)) {
         if (a !== pedida) console.log('[lowpoly] cena ' + i + ": '" + pedida + "' -> '" + a + "' (a frase descreve " + a + ')');
         return a;
