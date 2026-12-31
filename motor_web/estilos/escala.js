@@ -641,7 +641,7 @@
       const L = Math.log10(Math.max(1e-3, d));
       const cid = U.clamp((L - 1.2) / 0.5, 0, 1) * (1 - U.clamp((L - 3.4) / 0.5, 0, 1));
       cidade.userData.mats.forEach((m) => { m.opacity = cid; }); cidade.visible = cid > 0.01;
-      const esp = U.clamp((L - 4.0) / 1.2, 0, 1);
+      const esp = Math.min(U.clamp((L - 4.0) / 1.2, 0, 1), itens.every((q) => q.tam < 20000) ? 0.2 : 1);   /* 30/12: fileira so' de montanhas e torres (< 20 km) ficava com o chao preto */
       espaco.material.opacity = esp * 0.97; estrelas.material.opacity = U.clamp((esp - 0.3) / 0.5, 0, 1); brilhoAtm.material.opacity = 0;   /* v12: abaixo */
       espaco.visible = esp > 0.01; estrelas.visible = esp > 0.3; brilhoAtm.visible = esp > 0.01;
       // nuvens somem no espaco
