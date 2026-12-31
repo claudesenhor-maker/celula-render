@@ -384,6 +384,13 @@
           comFachada(add('caixa_viva', vd, [0, 0.695, 0], [0.13, 0.09, 0.12], null, 'vidro'), pn, 5, 4, { vidro: vd, faixa: true });
           add('caixa', '#DDE3E6', [0, 0.655, 0], [0.2, 0.01, 0.18], null, 'metal'); add('caixa', '#DDE3E6', [0, 0.745, 0], [0.145, 0.012, 0.135], null, 'metal');
           add('caixa', '#8FA0AA', [0, 0.77, 0], [0.07, 0.04, 0.07], null, 'metal'); add('cilindro', '#D0564A', [0, 0.85, 0], [0.022, 0.12, 0.022], null, 'metal'); add('cilindro', '#E8ECEE', [0, 0.95, 0], [0.01, 0.1, 0.01], null, 'metal'); break; }
+        case 'angel_indep': {   /* 30/12: Angel de la Independencia saia como torre de 4 pernas. Pedestal, coluna de pedra e a figura dourada com asas */
+          const pd = '#D3CAB6', ou = '#E8B83A';
+          add('caixa', '#BDB39D', [0, 0.03, 0], [0.36, 0.06, 0.36], null, 'pedra'); add('caixa', pd, [0, 0.12, 0], [0.22, 0.12, 0.22], null, 'pedra'); add('caixa', '#BDB39D', [0, 0.19, 0], [0.25, 0.02, 0.25], null, 'pedra');
+          add('cilindro', pd, [0, 0.48, 0], [0.085, 0.57, 0.085], null, 'pedra'); add('cilindro', '#BDB39D', [0, 0.36, 0], [0.095, 0.02, 0.095], null, 'pedra'); add('cilindro', '#BDB39D', [0, 0.56, 0], [0.095, 0.02, 0.095], null, 'pedra');
+          add('caixa', '#BDB39D', [0, 0.78, 0], [0.14, 0.04, 0.14], null, 'pedra'); add('cilindro', pd, [0, 0.82, 0], [0.06, 0.04, 0.06], null, 'pedra');
+          add('cone', ou, [0, 0.89, 0], [0.055, 0.1, 0.055], null, 'metal'); add('esfera', ou, [0, 0.955, 0], [0.028, 0.032, 0.028], null, 'metal'); add('cilindro', ou, [0.022, 0.968, 0.01], [0.01, 0.064, 0.01], [0, 0, -18], 'metal');
+          [-1, 1].forEach((l) => add('caixa', ou, [l * 0.055, 0.93, -0.015], [0.09, 0.035, 0.008], [0, 0, l * 32], 'metal')); break; }
         case 'crucero': {   /* 30/12: Symphony of the Seas saia como cargueiro. Casco branco, conveses com sacadas, toboagua, chamine */
           add('caixa', '#F4F7FA', [0, 0.05, 0], [0.96, 0.08, 0.13], null, 'metal'); add('caixa', '#2F6FC4', [0, 0.018, 0], [0.95, 0.03, 0.132], null, 'metal');
           add('cone', '#F4F7FA', [0.505, 0.055, 0], [0.07, 0.06, 0.13], [0, 0, -90], 'metal');
@@ -504,7 +511,7 @@
     }
     const PELO_NOME_V7 = [[/monta[nñ]a\s*rusa|montanha[- ]russa|roller\s*coaster|kingda\s*ka/i, 'montanha_russa'], [/victoria\s+(boliviana|amaz)|vit[oó]ria[- ]r[eé]gia|water\s*lily|nen[uú]far/i, 'vitoria_regia'],
       [/\bhoja\b|\bfolha\b|\bleaf\b/i, 'folha'], [/tibur[oó]n|tubar[aã]o|shark|megalod/i, 'tubarao'], [/braqui|brachio|sauropos|sauropod|giraffatit|jirafatit|argentinosau|patagotit|diplodo|titanosau|apatosau|brontosau|dreadnough|supersau|mamenchi/i, 'sauropode'], [/dinosaur|dinossauro|t-?rex|tyrannosaur|tiranosaur/i, 'dinossauro'],
-      [/locomotora|locomotiva|locomotive/i, 'locomotora'], [/(tren|trem) (de carga|carguero|minero|m[a\u00e1]s largo|mais longo)|freight train/i, 'tren_carga'], [/\btren\b|\btrem\b|\btrain\b|\bmetr[oô]\b/i, 'trem'], [/pir[aá]mide|pyramid|kukulk|chich[eé]n|keops|\bgiza\b|\bguiza\b/i, 'piramide'], [/obelisco|obelisk|washington monument/i, 'obelisco'], [/latinoamericana/i, 'latino'], [/costanera/i, 'costanera'], [/estadio|est[aá]dio|stadium|cancha|campo de f[uú]tbol|football field|soccer field/i, 'estadio'],
+      [/locomotora|locomotiva|locomotive/i, 'locomotora'], [/(tren|trem) (de carga|carguero|minero|m[a\u00e1]s largo|mais longo)|freight train/i, 'tren_carga'], [/\btren\b|\btrem\b|\btrain\b|\bmetr[oô]\b/i, 'trem'], [/pir[aá]mide|pyramid|kukulk|chich[eé]n|keops|\bgiza\b|\bguiza\b/i, 'piramide'], [/obelisco|obelisk|washington monument/i, 'obelisco'], [/[a\u00e1]ngel de la independencia|columna de la independencia|^\s*(?!l[oa]s\s)(\S+\s+)?[a\u00e1]ngeles\b/i, 'angel_indep'], [/latinoamericana/i, 'latino'], [/costanera/i, 'costanera'], [/estadio|est[aá]dio|stadium|cancha|campo de f[uú]tbol|football field|soccer field/i, 'estadio'],
       [/cami[oó]n|caminh[aã]o|\btruck\b/i, 'caminhao'], [/redwood|sequoia|secuoya|hyperion/i, 'arvore_gigante'], [/campana|\bsino\b|\bbell\b/i, 'sino'],
 [/saturno\s*v\b|saturn\s*v\b/i, 'saturno5'], [/burj/i, 'burj'], [/eiffel/i, 'eiffel'], [/empire state/i, 'empire'],
       [/\b(tierra|terra|earth|planeta tierra)\b/i, 'p_terra'], [/\b(sol|sun|el sol)\b/i, 'p_sol'], [/j[uú]piter/i, 'p_jupiter'], [/netuno|neptuno|neptune/i, 'p_netuno'],
@@ -529,14 +536,18 @@
       const v7 = modeloV7PeloNome(it.nome), v7g = v7 ? modeloV7(v7, cor) : null;
       const pronto = v7g ? null : modeloPeloNome(it.nome);   // 14/11: o nome manda sobre o `modelo` do roteiro
       /* 28/12: '3 Piramides del Sol' saia como UMA piramide gigante. Nome com numero + item de base no roteiro, com a conta fechada, vira torre de copias. */
-      const mPil = /^\s*(\d{1,3})\s+\S/.exec(String(it.nome || '')), nPil = mPil && (v7 === 'piramide' || v7 === 'costanera') ? Number(mPil[1]) : 0;
-      const baseP = nPil >= 2 && nPil <= 120 ? spec.itens.find((q) => q && q !== it && !/^\s*(?!1\s)\d/.test(String(q.nome || '')) && modeloV7PeloNome(q.nome) === v7 && Math.abs(Number(q.tamanho_m) * nPil / tam - 1) < 0.03) : null;
+      /* 30/12: vale tambem para numero por extenso ('Cuatro Angeles') e para a Costanera e o Angel */
+      const NUM_PAL = /^\s*(dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci\w+|veint\w+|treinta)\s/i, semAc = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const mPil = /^\s*(\d{1,3})\s+\S/.exec(String(it.nome || '')), porPal = NUM_PAL.test(semAc(it.nome)), podePil = v7 === 'piramide' || v7 === 'costanera' || v7 === 'angel_indep';
+      const ehBase = (q) => q && q !== it && !/^\s*(?!1\s)\d/.test(String(q.nome || '')) && !NUM_PAL.test(semAc(q.nome)) && modeloV7PeloNome(q.nome) === v7, baseQ = podePil && (mPil || porPal) ? spec.itens.find(ehBase) : null;
+      const nPil = !baseQ ? 0 : mPil ? Number(mPil[1]) : Math.round(tam / Math.max(1e-6, Number(baseQ.tamanho_m)));
+      const baseP = nPil >= 2 && nPil <= 120 && Math.abs(Number(baseQ.tamanho_m) * nPil / tam - 1) < 0.03 ? baseQ : null;
       if (baseP) {
         g = new T.Group();
         for (let k = 0; k < nPil; k++) {
           if (v7 === 'costanera' && nPil > 4) {   /* 30/12: '8 Costaneras' saia como UMA torre gigante; cada copia vira 2 blocos de vidro e a coroa clara */
             [[0.225, 0.45, 0.19, k % 2 ? '#5E97BC' : '#7FB4D2'], [0.675, 0.45, 0.165, k % 2 ? '#6FA6C8' : '#8FC0DA'], [0.95, 0.1, 0.14, '#F2F6F8']].forEach(([yy, hh, ll, c9]) => { const u = new T.Mesh(F.caixa(), M(c9)); u.position.set(0, k + yy, 0); u.scale.set(ll, hh, ll); g.add(u); }); }
-          else if (nPil <= 13) { const u = modeloV7(v7, cor); u.position.y = k; g.add(u); }
+          else if (nPil <= 13 || v7 === 'angel_indep') { const u = modeloV7(v7, cor); u.position.y = k; g.add(u); }
           else for (let q = 0; q < 3; q++) { const f = 1 - q / 3, u = new T.Mesh(F.caixa(), M(q % 2 ? '#CBA463' : corOk(it.cor, '#D9B26F'))); u.position.set(0, k + (q + 0.5) / 3, 0); u.scale.set(1.55 * f, 1 / 3, 1.55 * f); g.add(u); }
         }
       } else if (v7g) g = v7g;
