@@ -86,7 +86,7 @@
      formiga, tijolo e xicara como pedra, girafa como arvore, hidrante e Estatua da Liberdade como torre. */
   const POR_NOME = [[/honey ?bee|bumble ?bee|\bbee\b|abeja|abelha/i, 'abelha'], [/\bbrick\b|ladrillo|tijolo/i, 'tijolo'], [/giraffe|jirafa|girafa/i, 'girafa'],
     [/hydrant|hidrante/i, 'hidrante'], [/statue of liberty|estatua de la libertad/i, 'liberdade'], [/\b(coffee|tea) ?(cup|mug)|\bmug\b|\btaza\b/i, 'xicara'],
-    [/\bwhale\b|ballena/i, 'baleia'], [/\bhand\b|\bmano\b/i, 'mao'], [/bowling ball|bola de boliche/i, 'boliche'],
+    [/\bwhale\b|ballena/i, 'baleia'], [/\bhand\b|\bmano\b/i, 'mao'], [/bowling ball|bola de boliche/i, 'boliche'], [/tennis ball|(pelotas?|bolas?|bolinhas?) de tenis\b(?! de mesa)/i, 'tenis'],
     [/soccer ball|\bbalon(es)?\b(?! de (basquet|baloncesto|rugby|voley))|pelota de futbol|bola de futebol/i, 'balon'], [/salto (del )?angel|angel falls|waterfall|cascada|catarata|cachoeira/i, 'cachoeira'], [/\bdoor\b|\bpuerta\b/i, 'porta'],
     [/\bmonedas?\b|\bmoedas?\b|\bcoins?\b/i, 'moneda'], [/eiffel/i, 'eiffel'], [/^(el )?angel( de la independencia)?$|angel de la independencia|monumento a la independencia/i, 'anjo'], [/obelisco|obelisk/i, 'obelisco'], [/colpatria/i, 'colpatria'], [/costanera/i, 'costanera'], [/burj khalifa/i, 'burj'], [/sequoia|secuoya|redwood/i, 'sequoia'], [/grain of (salt|sugar)|salt grain|grano de (sal|azucar)/i, 'cubo'], [/giant arc|arco gigante/i, 'arco']];
   function tipoDe(nome, tipo) {
@@ -94,9 +94,9 @@
     return a ? a[1] : normTipo(tipo);
   }
   const PROPRIOS = { abelha: [1, 0.66], tijolo: [1, 0.42], girafa: [0.52, 1], hidrante: [0.52, 1], liberdade: [0.34, 1], xicara: [1, 0.86], baleia: [1, 0.34],
-    mao: [0.62, 1], boliche: [1, 1], balon: [1, 1], moneda: [1, 1], cachoeira: [0.95, 1], porta: [0.46, 1], eiffel: [0.44, 1], anjo: [0.34, 1], obelisco: [0.13, 1], colpatria: [0.27, 1], costanera: [0.2, 1], burj: [0.24, 1], sequoia: [0.3, 1], cubo: [0.92, 0.92] };
-  const COR_PROPRIA = { abelha: '#F6B81C', tijolo: '#B5482E', girafa: '#F0BE5A', hidrante: '#D8322C', liberdade: '#CDBE9C', xicara: '#F4F6FB', baleia: '#4E7FA8', mao: '#E9B48A', boliche: '#3B2A86', balon: '#F7F8FB', moneda: '#D9A92B', cachoeira: '#7A6A55', porta: '#A9683A', eiffel: '#8A6240', anjo: '#D9A92B', obelisco: '#EFEDE6', colpatria: '#4A5C6A', costanera: '#7FB2D6', burj: '#A9BBCB', sequoia: '#9A5230', cubo: '#EEF4FC' };
-  const CHAO = { abelha: 1, tijolo: 1, girafa: 1, hidrante: 1, liberdade: 1, xicara: 1, baleia: 1, mao: 1, boliche: 1, balon: 1, moneda: 1, cachoeira: 1, porta: 1, eiffel: 1, anjo: 1, obelisco: 1, colpatria: 1, costanera: 1, burj: 1, sequoia: 1, cubo: 1, inseto: 1, formiga: 1, pessoa: 1, voce: 1, predio: 1, torre: 1, montanha: 1, arvore: 1, pedra: 1, animal: 1, veiculo: 1 };
+    mao: [0.62, 1], boliche: [1, 1], balon: [1, 1], tenis: [1, 1], moneda: [1, 1], cachoeira: [0.95, 1], porta: [0.46, 1], eiffel: [0.44, 1], anjo: [0.34, 1], obelisco: [0.13, 1], colpatria: [0.27, 1], costanera: [0.2, 1], burj: [0.24, 1], sequoia: [0.3, 1], cubo: [0.92, 0.92] };
+  const COR_PROPRIA = { abelha: '#F6B81C', tijolo: '#B5482E', girafa: '#F0BE5A', hidrante: '#D8322C', liberdade: '#CDBE9C', xicara: '#F4F6FB', baleia: '#4E7FA8', mao: '#E9B48A', boliche: '#3B2A86', balon: '#F7F8FB', tenis: '#CFE234', moneda: '#D9A92B', cachoeira: '#7A6A55', porta: '#A9683A', eiffel: '#8A6240', anjo: '#D9A92B', obelisco: '#EFEDE6', colpatria: '#4A5C6A', costanera: '#7FB2D6', burj: '#A9BBCB', sequoia: '#9A5230', cubo: '#EEF4FC' };
+  const CHAO = { abelha: 1, tijolo: 1, girafa: 1, hidrante: 1, liberdade: 1, xicara: 1, baleia: 1, mao: 1, boliche: 1, balon: 1, tenis: 1, moneda: 1, cachoeira: 1, porta: 1, eiffel: 1, anjo: 1, obelisco: 1, colpatria: 1, costanera: 1, burj: 1, sequoia: 1, cubo: 1, inseto: 1, formiga: 1, pessoa: 1, voce: 1, predio: 1, torre: 1, montanha: 1, arvore: 1, pedra: 1, animal: 1, veiculo: 1 };
   const ICONE_TIPO = { formiga: 'inseto', inseto: 'inseto', terra: 'terra', sol: 'estrela', voce: 'pessoa', pessoa: 'pessoa',
     lua: 'lua', pedra: 'pedra', planeta: 'planeta', estrela: 'estrela', bola: 'objeto' };
   function normTipo(t) {
@@ -670,6 +670,11 @@
           for (let k = 0; k < 5; k++) { const a = k * TAU / 5, m1 = a + TAU / 10, q = (r, g) => [r * Math.sin(g), 0.5 + r * Math.cos(g)];
             lin([q(0.16, a), q(0.3, a)], L, 0.02); lin([q(0.3, a), q(0.36, m1), q(0.3, a + TAU / 5)], L, 0.02); lin([q(0.36, m1), q(0.5, m1)], L, 0.02); pent(...q(0.44, a), 0.13, a + Math.PI); }
           eli(0.3, 0.2, 0.42, 0.36, 'rgba(20,30,60,0.10)'); c.restore(); lw(); eli(0, 0.5, 0.5, 0.5, 'rgba(0,0,0,0)', L); break; }
+        case 'tenis': {   /* 31/12: a pelota de tenis do titulo saia como bola cinza com carinha */
+          const L = '#5F6B12', arco = (s) => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((k) => { const a = -1.15 + k * 2.3 / 12; return [s * (-0.72 + 0.46 * Math.cos(a)), 0.5 + 0.46 * Math.sin(a)]; });
+          eli(0, 0.5, 0.5, 0.5, '#CFE234', L); c.save(); c.beginPath(); c.ellipse(px(0), py(0.5), 0.5 * w, 0.5 * h, 0, 0, TAU); c.clip();
+          eli(0.12, 0.3, 0.46, 0.34, 'rgba(90,110,10,0.16)'); for (const s of [-1, 1]) { lin(arco(s), '#A9B92A', 0.075); lin(arco(s), '#FFFFFF', 0.05); }
+          eli(-0.08, 0.8, 0.15, 0.07, 'rgba(255,255,255,0.4)', null, -0.3); c.restore(); lw(); eli(0, 0.5, 0.5, 0.5, 'rgba(0,0,0,0)', L); break; }
         case 'moneda': {   /* 26/12: a moeda saia como bola cinza com carinha */
           const L = '#6E4E0E';
           eli(0, 0.5, 0.5, 0.5, '#D9A92B', L); eli(0, 0.5, 0.43, 0.43, '#C7CCD4', '#8A6A1A');
@@ -953,6 +958,10 @@
         c.save(); circulo(X, Y, r); c.clip(); c.fillStyle = '#1B1D26';
         for (let k = 0; k < 5; k++) { const a = k * TAU / 5; circulo(X + r * 1.0 * Math.sin(a), Y - r * 1.0 * Math.cos(a), r * 0.3); c.fill(); } c.restore();
         circulo(X, Y, r); c.stroke(); carinha(X, Y + r * 0.05, r * 0.72, ex, t);
+      } else if (tipo === 'tenis') {
+        c.fillStyle = COR_PROPRIA.tenis; circulo(X, Y, r); c.fill(); c.save(); circulo(X, Y, r); c.clip(); c.strokeStyle = '#FFFFFF'; c.lineWidth = Math.max(1, r * 0.14);
+        for (const l of [-1, 1]) { circulo(X + l * r * 1.45, Y, r * 0.8); c.stroke(); } c.restore();
+        c.strokeStyle = '#5F6B12'; c.lineWidth = Math.max(1, r * 0.08); circulo(X, Y, r); c.stroke(); carinha(X, Y + r * 0.05, r * 0.7, ex, t);
       } else if (COR_PROPRIA[tipo]) {
         c.fillStyle = COR_PROPRIA[tipo]; c.strokeStyle = tom(COR_PROPRIA[tipo], -0.5); c.lineWidth = Math.max(1, r * 0.08);
         circulo(X, Y, r); c.fill(); c.stroke(); carinha(X, Y + r * 0.05, r * 0.8, ex, t);
