@@ -88,15 +88,15 @@
     [/hydrant|hidrante/i, 'hidrante'], [/statue of liberty|estatua de la libertad/i, 'liberdade'], [/\b(coffee|tea) ?(cup|mug)|\bmug\b|\btaza\b/i, 'xicara'],
     [/\bwhale\b|ballena/i, 'baleia'], [/\bhand\b|\bmano\b/i, 'mao'], [/bowling ball|bola de boliche/i, 'boliche'], [/tennis ball|(pelotas?|bolas?|bolinhas?) de tenis\b(?! de mesa)/i, 'tenis'],
     [/soccer ball|\bbalon(es)?\b(?! de (basquet|baloncesto|rugby|voley))|pelota de futbol|bola de futebol/i, 'balon'], [/salto (del )?angel|angel falls|waterfall|cascada|catarata|cachoeira/i, 'cachoeira'], [/\bdoor\b|\bpuerta\b/i, 'porta'],
-    [/\bmonedas?\b|\bmoedas?\b|\bcoins?\b/i, 'moneda'], [/eiffel/i, 'eiffel'], [/^(el )?angel( de la independencia)?$|angel de la independencia|monumento a la independencia/i, 'anjo'], [/obelisco|obelisk/i, 'obelisco'], [/colpatria/i, 'colpatria'], [/costanera/i, 'costanera'], [/burj khalifa/i, 'burj'], [/sequoia|secuoya|redwood/i, 'sequoia'], [/grain of (salt|sugar)|salt grain|grano de (sal|azucar)/i, 'cubo'], [/giant arc|arco gigante/i, 'arco']];
+    [/\bmonedas?\b|\bmoedas?\b|\bcoins?\b/i, 'moneda'], [/eiffel/i, 'eiffel'], [/^(el )?angel( de la independencia)?$|angel de la independencia|monumento a la independencia/i, 'anjo'], [/obelisco|obelisk/i, 'obelisco'], [/colpatria/i, 'colpatria'], [/costanera/i, 'costanera'], [/torre latino/i, 'latino'], [/burj khalifa/i, 'burj'], [/sequoia|secuoya|redwood/i, 'sequoia'], [/grain of (salt|sugar)|salt grain|grano de (sal|azucar)/i, 'cubo'], [/giant arc|arco gigante/i, 'arco']];
   function tipoDe(nome, tipo) {
     const n = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), a = POR_NOME.find(([re]) => re.test(n));
     return a ? a[1] : normTipo(tipo);
   }
   const PROPRIOS = { abelha: [1, 0.66], tijolo: [1, 0.42], girafa: [0.52, 1], hidrante: [0.52, 1], liberdade: [0.34, 1], xicara: [1, 0.86], baleia: [1, 0.34],
-    mao: [0.62, 1], boliche: [1, 1], balon: [1, 1], tenis: [1, 1], moneda: [1, 1], cachoeira: [0.95, 1], porta: [0.46, 1], eiffel: [0.44, 1], anjo: [0.34, 1], obelisco: [0.13, 1], colpatria: [0.27, 1], costanera: [0.2, 1], burj: [0.24, 1], sequoia: [0.3, 1], cubo: [0.92, 0.92] };
-  const COR_PROPRIA = { abelha: '#F6B81C', tijolo: '#B5482E', girafa: '#F0BE5A', hidrante: '#D8322C', liberdade: '#CDBE9C', xicara: '#F4F6FB', baleia: '#4E7FA8', mao: '#E9B48A', boliche: '#3B2A86', balon: '#F7F8FB', tenis: '#CFE234', moneda: '#D9A92B', cachoeira: '#7A6A55', porta: '#A9683A', eiffel: '#8A6240', anjo: '#D9A92B', obelisco: '#EFEDE6', colpatria: '#4A5C6A', costanera: '#7FB2D6', burj: '#A9BBCB', sequoia: '#9A5230', cubo: '#EEF4FC' };
-  const CHAO = { abelha: 1, tijolo: 1, girafa: 1, hidrante: 1, liberdade: 1, xicara: 1, baleia: 1, mao: 1, boliche: 1, balon: 1, tenis: 1, moneda: 1, cachoeira: 1, porta: 1, eiffel: 1, anjo: 1, obelisco: 1, colpatria: 1, costanera: 1, burj: 1, sequoia: 1, cubo: 1, inseto: 1, formiga: 1, pessoa: 1, voce: 1, predio: 1, torre: 1, montanha: 1, arvore: 1, pedra: 1, animal: 1, veiculo: 1 };
+    mao: [0.62, 1], boliche: [1, 1], balon: [1, 1], tenis: [1, 1], moneda: [1, 1], cachoeira: [0.95, 1], porta: [0.46, 1], eiffel: [0.44, 1], anjo: [0.34, 1], obelisco: [0.13, 1], colpatria: [0.27, 1], costanera: [0.2, 1], latino: [0.3, 1], burj: [0.24, 1], sequoia: [0.3, 1], cubo: [0.92, 0.92] };
+  const COR_PROPRIA = { abelha: '#F6B81C', tijolo: '#B5482E', girafa: '#F0BE5A', hidrante: '#D8322C', liberdade: '#CDBE9C', xicara: '#F4F6FB', baleia: '#4E7FA8', mao: '#E9B48A', boliche: '#3B2A86', balon: '#F7F8FB', tenis: '#CFE234', moneda: '#D9A92B', cachoeira: '#7A6A55', porta: '#A9683A', eiffel: '#8A6240', anjo: '#D9A92B', obelisco: '#EFEDE6', colpatria: '#4A5C6A', costanera: '#7FB2D6', latino: '#7E9DB2', burj: '#A9BBCB', sequoia: '#9A5230', cubo: '#EEF4FC' };
+  const CHAO = { abelha: 1, tijolo: 1, girafa: 1, hidrante: 1, liberdade: 1, xicara: 1, baleia: 1, mao: 1, boliche: 1, balon: 1, tenis: 1, moneda: 1, cachoeira: 1, porta: 1, eiffel: 1, anjo: 1, obelisco: 1, colpatria: 1, costanera: 1, latino: 1, burj: 1, sequoia: 1, cubo: 1, inseto: 1, formiga: 1, pessoa: 1, voce: 1, predio: 1, torre: 1, montanha: 1, arvore: 1, pedra: 1, animal: 1, veiculo: 1 };
   const ICONE_TIPO = { formiga: 'inseto', inseto: 'inseto', terra: 'terra', sol: 'estrela', voce: 'pessoa', pessoa: 'pessoa',
     lua: 'lua', pedra: 'pedra', planeta: 'planeta', estrela: 'estrela', bola: 'objeto' };
   function normTipo(t) {
@@ -723,6 +723,12 @@
           pol([[-0.44, 0.03], [0.44, 0.03], [0.38, 0.6], [0.29, 0.88], [-0.29, 0.88], [-0.38, 0.6]], B, L); pol([[0.12, 0.03], [0.44, 0.03], [0.38, 0.6], [0.29, 0.88], [0.09, 0.88]], S);
           for (let i = 1; i < 17; i++) { const y = 0.03 + i * 0.05, a = y < 0.6 ? 0.42 - 0.07 * y : 0.38 - 0.32 * (y - 0.6); lin([[-a, y], [a, y]], V, 0.012); }
           pol([[-0.29, 0.88], [0.29, 0.88], [0.2, 0.985], [0.08, 1], [-0.08, 1], [-0.2, 0.985]], '#D7E8F3', L); for (const x of [-0.18, -0.06, 0.06, 0.18]) lin([[x * 1.4, 0.88], [x, 0.985]], L, 0.02); lw(); break; }
+        case 'latino': {   /* 01/01: Torre Latinoamericana saia como um bloco liso; base larga, torre com recuo, mirante e antena */
+          const B = '#86A6BC', S = '#587A92', L = '#2B4254', V = 'rgba(235,243,248,0.7)';
+          const bl = (a, y0, y1, n) => { cx(-a, y0, a, y1, 0.004, B, L); cx(a * 0.3, y0, a, y1, 0.004, S); for (let i = 1; i < n; i++) { const y = y0 + (y1 - y0) * i / n; lin([[-a, y], [a, y]], V, 0.012); } lw(); };
+          bl(0.5, 0, 0.17, 5); bl(0.33, 0.17, 0.62, 15); bl(0.24, 0.62, 0.74, 4);
+          cx(-0.37, 0.61, 0.37, 0.63, 0.002, '#DDE6EC', L); cx(-0.28, 0.73, 0.28, 0.75, 0.002, '#DDE6EC', L); cx(-0.13, 0.75, 0.13, 0.79, 0.002, S, L);
+          pol([[-0.07, 0.79], [0.07, 0.79], [0.025, 0.92], [-0.025, 0.92]], '#D0564A', L); lin([[0, 0.92], [0, 1]], L, 0.03); lw(); break; }
         case 'burj': {   /* 27/12: saia como um predio retangular; aqui os degraus em espiral e a agulha */
           const B = '#B4C5D4', S = '#7F95A8', L = '#34485A', V = 'rgba(255,255,255,0.5)';
           cx(-0.5, 0, 0.5, 0.012, 0.004, '#8C969E', L);

@@ -79,10 +79,11 @@ _TORCH = ["torch==2.6.0", "torchaudio==2.6.0"]
 _PACOTES = {
     "chatterbox": ["chatterbox-tts>=0.1.4,<0.2"],
     "kokoro": ["kokoro==0.9.4", "soundfile"],
-    "whisper": ["faster-whisper==1.1.1"],
+    # 01/01/2027: av 19.2 tirou o metadata_errors que o faster-whisper usa e derrubou a voz; fica em 18.1.1
+    "whisper": ["faster-whisper==1.1.1", "av==18.1.1"],
     # 23/12 (dono: "a melhor ferramenta, no metodo de melhor qualidade"): Qwen3-TTS 1.7B, Apache-2.0. O clone do
     # chatterbox foi reprovado por soar robotico. Venv proprio: o transformers dele e' outro.
-    "qwen": ["qwen-tts==0.1.1", "faster-whisper==1.1.1", "resemblyzer==0.1.4", "setuptools<81"],
+    "qwen": ["qwen-tts==0.1.1", "faster-whisper==1.1.1", "av==18.1.1", "resemblyzer==0.1.4", "setuptools<81"],
 }
 _PRONTO = set()
 
