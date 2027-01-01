@@ -538,7 +538,7 @@
     }
     const PELO_NOME_V7 = [[/maring[a\u00e1]/i, 'igl_cono'], [/manizales|(catedral|cathedral) (de )?(colonia|ulm|cologne)|sagrada familia/i, 'igl_agujas'], [/(bas[i\u00ed]lica|iglesia|catedral)[^|]*(luj[a\u00e1]n|la plata|zamora|quito)|^argentina: luj[a\u00e1]n|voto nacional|notre[- ]dame/i, 'igl_gemelas'],
       [/m[e\u00e9]xico: catedral|catedral (metropolitana|de m[e\u00e9]xico)|bas[i\u00ed]lica de san pedro/i, 'igl_domo'], [/\biglesia\b|\bigreja\b|\bchurch\b|catedral|cathedral|bas[i\u00ed]lica\b|santuario/i, 'iglesia'],
-      [/monta[nñ]a\s*rusa|montanha[- ]russa|roller\s*coaster|kingda\s*ka/i, 'montanha_russa'], [/victoria\s+(boliviana|amaz)|vit[oó]ria[- ]r[eé]gia|water\s*lily|nen[uú]far/i, 'vitoria_regia'],
+      [/monta[nñ]a\s*rusa|montanha[- ]russa|roller\s*coaster|kingda\s*ka|falcon'?s?\s*flight|red\s*force/i, 'montanha_russa'], [/victoria\s+(boliviana|amaz)|vit[oó]ria[- ]r[eé]gia|water\s*lily|nen[uú]far/i, 'vitoria_regia'],
       [/\bhoja\b|\bfolha\b|\bleaf\b/i, 'folha'], [/tibur[oó]n|tubar[aã]o|shark|megalod/i, 'tubarao'], [/braqui|brachio|sauropos|sauropod|giraffatit|jirafatit|argentinosau|patagotit|diplodo|titanosau|apatosau|brontosau|dreadnough|supersau|mamenchi/i, 'sauropode'], [/dinosaur|dinossauro|t-?rex|tyrannosaur|tiranosaur/i, 'dinossauro'],
       [/locomotora|locomotiva|locomotive/i, 'locomotora'], [/(tren|trem) (de carga|carguero|minero|m[a\u00e1]s largo|mais longo)|freight train/i, 'tren_carga'], [/\btren\b|\btrem\b|\btrain\b|\bmetr[oô]\b/i, 'trem'], [/pir[aá]mide|pyramid|kukulk|chich[eé]n|keops|\bgiza\b|\bguiza\b/i, 'piramide'], [/obelisco|obelisk|washington monument/i, 'obelisco'], [/[a\u00e1]ngel de la independencia|columna de la independencia|^\s*(?!l[oa]s\s)(\S+\s+)?[a\u00e1]ngeles\b/i, 'angel_indep'], [/latinoamericana/i, 'latino'], [/costanera/i, 'costanera'], [/estadio|est[aá]dio|stadium|cancha|campo de f[uú]tbol|football field|soccer field/i, 'estadio'],
       [/cami[oó]n|caminh[aã]o|\btruck\b/i, 'caminhao'], [/redwood|sequoia|secuoya|hyperion/i, 'arvore_gigante'], [/campana|\bsino\b|\bbell\b/i, 'sino'],
@@ -984,7 +984,7 @@
         c.font = (destaque ? '64px' : '42px') + ' "Lilita One", sans-serif';
         // v3: "AUTOBÚS DE 12 METROS / 12 m" repetia a medida -- se o nome ja traz numero, fica so o nome
         const l1 = it.nome.toUpperCase(), soNome = /\d/.test(it.nome), w1 = Math.min(W - 40, Math.max(c.measureText(l1).width, soNome ? 0 : c.measureText(real).width) + 40), hh = soNome ? (destaque ? 92 : 66) : destaque ? 150 : 104;
-        let bx = U.clamp(px, w1 * 0.58 + 20, W - w1 * 0.58 - 20), by = Math.max(yMin, py - (mini ? 78 : 40));
+        const meia = Math.min(w1 * 0.58 + 20, W / 2); /* 01/01: nome longo passava do limite e a etiqueta saia cortada na borda */ let bx = U.clamp(px, meia, W - meia), by = Math.max(yMin, py - (mini ? 78 : 40));
         /* 23/12: com o cartaz do titulo no alto a etiqueta descia sobre o ROSTO da pessoa; quando isso acontece ela vai para o lado (a cota fica a direita) */
         if (destaque && it.rig && by > py - 8) { const lx = px - tamPx * 0.17 - w1 / 2 - 24; if (lx - w1 / 2 > 24) { bx = lx; by = Math.max(yMin, py + hh * 0.75); } }
         if (mini) { c.save(); c.fillStyle = 'rgba(255,255,255,0.92)'; c.beginPath(); c.moveTo(px - 16, by - 2); c.lineTo(px + 16, by - 2); c.lineTo(px, by + 30); c.closePath(); c.fill(); c.restore(); }

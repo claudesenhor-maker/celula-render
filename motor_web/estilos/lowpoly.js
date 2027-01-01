@@ -1114,6 +1114,9 @@
     /* 30/12: cada cena da enchente recomecava seca e subia ate' o peito, mesmo com a fala dizendo tornozelo, joelho ou 15 cm */
     if (MINI_FIX) spec.cenas.forEach((cn, i) => { if (cn.acaoV2 !== 'inunda') return; const tx = String(cn.texto || '');
       cn.aguaDe = i && spec.cenas[i - 1].acaoV2 === 'inunda' ? 0.3 : -0.6; cn.aguaAte = /tobillo/i.test(tx) ? 0.35 : /rodilla|cent[i\u00ed]metros|charco/i.test(tx) ? 0.6 : null; });
+    /* 01/01: gelo na altura que a fala diz; e cena de gelo depois de outra ja' comeca com o mar congelado */
+    if (MINI_FIX) spec.cenas.forEach((cn, i) => { if (cn.acaoV2 !== 'congela') return; const tx = String(cn.texto || '');
+      cn.geloJa = i > 0 && spec.cenas[i - 1].acaoV2 === 'congela'; cn.geloBaixo = /tobillo|\bpies\b|tirit|tiembl|\bmar\b[^.]{0,20}congel/i.test(tx); });
     const cenas = spec.cenas.map(montar);
 
     // T524: um insert do objeto real da primeira cena; a camera e fixa por 1,2 s.
@@ -1391,6 +1394,8 @@
       if (o.bocas) o.bocas.forEach((b, j) => { if (b.material.emissive) b.material.emissive.setRGB(1, 0.29 + 0.12 * Math.sin(t * 13 + j), 0); });
       // ---- mar aberto (v6): ondas, espuma que pulsa e corre, veleiros ao longe, gaivotas batendo asa
       if (o.oceano) { o.oceano.userData.ondas(t, 0.12);
+        /* 01/01: 'el mar se congela' deixava o mar azul e liquido (so' a areia ficava branca); agora o mar vira gelo e para de ondular */
+        if (acao === 'congela') { const q = cn.geloJa ? 1 : U.suave(k * 1.4); o.oceano.material.emissive.set('#9CC4D6').multiplyScalar(q); o.oceano.material.opacity = U.lerp(0.94, 1, q); o.oceano.scale.y = 1 - 0.9 * q; }
         if (o.espuma) { o.espuma.position.y = 0.2 + Math.sin(t * 1.6) * 0.03; o.espuma.material.opacity = 0.55 + 0.25 * Math.sin(t * 1.3); o.espuma.userData.tx.offset.x = t * 0.05; o.espuma.scale.setScalar(1 + 0.012 * Math.sin(t * 1.6)); }
         (o.veleiros || []).forEach((b) => { const u = b.userData, a = u.a + t * 0.03; b.position.set(Math.cos(a) * u.d, 0.25 + Math.sin(t * 1.5 + u.a) * 0.08, Math.sin(a) * u.d); b.rotation.y = -a; b.rotation.z = Math.sin(t * 1.2 + u.a) * 0.06; });
         (o.gaivotas || []).forEach((gv) => { const u = gv.userData, a = u.a + t * u.v; gv.position.set(Math.cos(a) * u.d, u.h + Math.sin(t * 0.8 + u.a) * 0.3, Math.sin(a) * u.d - 1); gv.rotation.y = -a;
@@ -1430,7 +1435,7 @@
         const tp = o.terreno.userData.topo; if (!tp.userData.c0) { tp.userData.c0 = tp.geometry.attributes.color.array.slice(); }
         const alvo = { congela: [0.92, 0.96, 1], estiagem: [0.78, 0.6, 0.38], esquenta: [0.85, 0.62, 0.36], incendio: [0.25, 0.2, 0.18], brota: [0.36, 0.72, 0.35] }[acao];
         const q = acao === 'brota' ? U.suave(k) : U.suave(k * 1.2), a = tp.geometry.attributes.color, c0 = tp.userData.c0;
-        for (let j = 0; j < a.array.length; j++) a.array[j] = c0[j] + (alvo[j % 3] - c0[j]) * q * 0.85;
+        for (let j = 0; j < a.array.length; j++) a.array[j] = c0[j] + (alvo[j % 3] - c0[j]) * q * (acao === 'congela' && o.oceano ? 0.35 : 0.85);   /* 01/01: na praia a areia continua areia; quem congela e' o mar */
         a.needsUpdate = true;
       }
       o.carros.forEach((m, j) => { const a = (t * 0.25 + j / 4) * Math.PI * 2 * (acao === 'para_de_girar' ? 0.3 : 1), d = RAIO - 1.4; m.position.set(Math.cos(a) * d, (o.terreno ? o.terreno.userData.alt(Math.cos(a) * d, Math.sin(a) * d) : 0) + (acao === 'gravidade_zero' && !MEIA_GRAV ? U.saida(k) * (2 + j) : 0), Math.sin(a) * d); m.rotation.y = -a; if (acao === 'inunda' && o.agua) m.position.y = Math.max(m.position.y, o.agua.userData.nivel - 0.1); });
@@ -1460,7 +1465,8 @@
         if (acao === 'impacto' && k > 0.6) { p.rotation.x = -U.saida((k - 0.6) / 0.2) * 1.3; }
         p.position.set(x, y, z);
       });
-      if (o.gelos) o.gelos.forEach((g, j) => { const q = U.clamp((k - 0.55 - j * 0.02) / 0.2, 0, 1); g.visible = q > 0; g.scale.set(1, q, 1); g.position.y = 1.45 * q; });
+      if (o.gelos) o.gelos.forEach((g, j) => { const q = U.clamp((k - 0.55 - j * 0.02) / 0.2, 0, 1); const alto = cn.geloBaixo ? 0.14 : 1;   /* 01/01: 'te agarra los tobillos' saia com a pessoa inteira no bloco */
+        g.visible = q > 0; g.scale.set(1, q * alto, 1); g.position.y = 1.45 * q * alto; });
       if (o.regua) { o.regua.visible = true; o.regua.position.x = 1.6 + (acao === 'cresce' ? U.saida(k) * 1.6 : 0); }
       if (o.luaGrande) { const q = o.luaGrande.userData.segue ? 0.4 : U.suave(k); noCeu(o.luaGrande, 0.35, 0.55 - q * 0.1, 52 - q * 12); o.luaGrande.scale.setScalar(1 + q * 0.9); }
       if (o.auroras) o.auroras.forEach((pl, j) => { noCeu(pl, 0, 0.55 + j * 0.08, 26 + j * 3); pl.lookAt(cam.position.x, pl.position.y, cam.position.z); pl.material.opacity = 0.32 * U.suave(k * 2); const a = pl.geometry.attributes.position, b = pl.userData.base; for (let q = 0; q < a.count; q++) a.setZ(q, b[q * 3 + 2] + Math.sin(b[q * 3] * 0.35 + t * (0.8 + j * 0.3)) * 1.6); a.needsUpdate = true; });
