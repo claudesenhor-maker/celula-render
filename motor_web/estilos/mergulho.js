@@ -508,6 +508,15 @@
         gd.addColorStop(0, 'rgba(255,150,60,0.2)'); gd.addColorStop(0.5, '#FFF0C8'); gd.addColorStop(1, 'rgba(255,150,60,0.2)');
         c.strokeStyle = gd; c.beginPath(); c.ellipse(0, 0, r * 1.9, r * 0.36, 0, 0, Math.PI); c.stroke();
         c.restore();
+      } else if (tipo === 'nebulosa' && /ring nebula|nebulosa (del|do) (anillo|anel)|\bM ?57\b/i.test(String(o.nome || ''))) {   /* 01/01: a Nebulosa do Anel saia como mancha igual as outras; e' um anel oval com uma estrela no centro */
+        brilho(X, Y, r, '#E8553A', 0.3, 1.35);
+        c.save(); c.translate(X, Y); c.rotate(-0.5); c.scale(1, 0.8);
+        const ga = c.createRadialGradient(0, 0, 0, 0, 0, r);
+        ga.addColorStop(0, 'rgba(70,150,215,0.5)'); ga.addColorStop(0.42, 'rgba(95,205,215,0.6)'); ga.addColorStop(0.58, 'rgba(165,232,170,0.95)');
+        ga.addColorStop(0.7, 'rgba(255,214,92,1)'); ga.addColorStop(0.84, 'rgba(240,112,52,0.98)'); ga.addColorStop(0.94, 'rgba(198,44,62,0.85)'); ga.addColorStop(1, 'rgba(198,44,62,0)');
+        c.fillStyle = ga; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+        c.restore();
+        c.fillStyle = '#FFFFFF'; circulo(X, Y, Math.max(1, r * 0.035)); c.fill();
       } else if (tipo === 'nebulosa') {
         const base = hex(o.cor, '#E2479E');
         const R = rng(o.sem + 'n');
